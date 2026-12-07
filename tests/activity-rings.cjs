@@ -143,7 +143,7 @@ function run(host={}){
   assert(geometry.cy+geometry.diameter*.363<=geometry.pillY-5*geometry.scale+1e-7);
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
-  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7h30 / 8h","7.542/10.000","\u2248400 / 800 kcal"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])
+  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7h30 / 8h","7.542/10.000","400 / 800 kcal"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])
   assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#F7114E","#A4FC00","#38E7E4"])
   const overlays=view.ActivityView({data:v,width:w,height:h}).children[2]
   assert.deepEqual(Array.from(overlays,o=>o.children[0]),["SONO","PASSOS","CALORIAS"])

@@ -29,11 +29,11 @@ export function duration(minutes:number){
   return h+"h"+(m?String(m).padStart(2,"0"):"")
 }
 export function metricValue(m:Metric,n:number){
-  return m.type==="sleepAnalysis"?duration(n):(m.type==="activeEnergyBurned"?"\u2248":"")+num.format(n)+(m.type==="activeEnergyBurned"?" kcal":"")
+  return m.type==="sleepAnalysis"?duration(n):num.format(n)+(m.type==="activeEnergyBurned"?" kcal":"")
 }
 export function pillValue(m:Metric,n:number|null){
   if(m.type==="sleepAnalysis")return (n===null?"\u2013":duration(n))+" / "+duration(m.goal)
-  if(m.type==="activeEnergyBurned")return (n===null?"\u2013":"\u2248"+num.format(n))+" / "+m.goal+" kcal"
+  if(m.type==="activeEnergyBurned")return (n===null?"\u2013":num.format(n))+" / "+m.goal+" kcal"
   return (n===null?"\u2013":num.format(n))+"/"+num.format(m.goal)
 }
 function union(spans:Span[]){
