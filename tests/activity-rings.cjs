@@ -119,6 +119,49 @@ function run(host={}){
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]]){
+  if(w<=200){
+    const g=view.compactLayout(w,h),stroke=g.diameter*.08;
+    assert(2*g.diameter*(.434+.04)>=w*.84);
+    assert(g.cy-g.diameter*(.434+.04)>g.miniY+g.miniDiameter*.487);
+    assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
+    const small=view.ActivityView({data:v,width:w,height:h});
+    assert.equal(small.children[2],null);assert.match(small.props.accessibilityLabel,/Sono.*Passos.*Calorias/);
+    for(const [name,data] of [
+      ["filled",[500,7450,420]],
+      ["empty",[0,0,0]],
+      ["partial",[400,5000,390]],
+      ["missing",[null,null,null]],
+      ["large-values",[150000,123456789,98765]],
+    ]){
+      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[];
+      const paint=new Proxy(ctx,{get(t,k){
+        if(k==="drawImage")return ()=>assert.fail("small view should not draw icons over the values");
+        if(k==="fillText")return (ch,x,y)=>{
+          const m=t.getTransform(),xx=m.a*x+m.c*y+m.e,yy=m.b*x+m.d*y+m.f;
+          const txt=t.measureText(ch),width=txt.width*Math.hypot(m.a,m.b);
+          assert(xx-width/2>=0&&xx+width/2<=w&&yy>=0&&yy<=h, "glyph cropped");
+          if(m.e&&x===0&&y===0){
+            const r=Math.hypot(xx-w/2,yy-g.cy),idx=Math.round((.434-r/g.diameter)/.10);
+            assert(idx>=0&&idx<3&&Math.abs(r-g.diameter*(.434-idx*.10))<1e-5);
+            glyphs[idx].push(ch);fills.push(t.fillStyle.toUpperCase());
+          }
+          return t.fillText(ch,x,y)
+        };
+        const val=t[k];return typeof val==="function"?val.bind(t):val;
+      },set(t,k,value){t[k]=k==="font"?value+"px sans-serif":value;return true}});
+      const actual={...v,today:{...v.today,values:data}};
+      ctx.fillStyle="#1E1E1E";ctx.fillRect(0,0,w,h);
+      view.drawCard(paint,w,h,actual,false);
+      const wanted=model.metrics.map(m=>data[m.slot]===null?"–":model.metricValue(m,data[m.slot]).replace(/ /g,"").toUpperCase());
+      assert.deepEqual(glyphs.map(z=>z.join("")),Array.from(wanted));
+      if(name==="empty"||name==="missing")assert(fills.every(f=>f==="#FFFFFF"));
+      if(name==="partial")assert(fills.includes("#FFFFFF")&&fills.includes("#101010"));
+      if(process.env.ACTIVITY_PREVIEW&&w===164&&(name==="filled"||name==="empty")){
+        fs.writeFileSync(process.env.ACTIVITY_PREVIEW.replace(/\\.png$/,"")+"-"+name+".png",canvas.toBuffer("image/png"));
+      }
+    }
+    continue;
+  }
   const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[],valueColors=[],arcs=[]
   const paint=new Proxy(ctx,{get(t,k){if(k==='arc')return (x,y,r,from,to)=>{arcs.push({x,y,r,from,to});return t.arc(x,y,r,from,to)};
     if(k==='drawImage')return (m,x,y,width,height)=>{assert(x>=0&&x+width<=w&&y>=0&&y+height<=h);drawn.push(m.systemName)};

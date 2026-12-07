@@ -9,11 +9,12 @@ function marketBackground(){
   if(backgroundImage===undefined){try{backgroundImage=UIImage.fromBase64String(assetsBackground)||null}catch{backgroundImage=null}}
   return backgroundImage
 }
-export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false){
-  const first=showIcons?Math.PI*.75:-Math.PI/2,sweep=showIcons?Math.PI*1.5:Math.PI*2;
+export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false,arcLabels=false){
+  const open=showIcons||arcLabels;
+  const first=open?Math.PI*.75:-Math.PI/2,sweep=open?Math.PI*1.5:Math.PI*2;
   ctx.save();ctx.globalAlpha=dim?.44:1
   metrics.forEach((m,i)=>{
-    const radius=diameter*(outerRadius-i*.126),stroke=diameter*ringHalfStroke*2
+    const radius=diameter*(outerRadius-i*(arcLabels?.10:.126)),stroke=diameter*(arcLabels?.08:ringHalfStroke*2)
     const ratio=progress(values[m.slot],m.goal)
     ctx.lineWidth=stroke;ctx.lineCap="round";ctx.strokeStyle=m.track
     ctx.beginPath();ctx.arc(cx,cy,radius,first,first+sweep);ctx.stroke()
@@ -33,6 +34,44 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
 const outerRadius=.434, ringHalfStroke=.053;
 const ringTopExtent=outerRadius+ringHalfStroke;
 const ringBottomExtent=outerRadius*Math.SQRT1_2+ringHalfStroke;
+const compactExtent=outerRadius+.04;
+const compactBottom=outerRadius*Math.SQRT1_2+.04;
+// Match the approved small mockup: leave the week at the top and use the rest for the rings.
+export function compactLayout(w:number,h:number){
+  const s=Math.max(.1,Math.min(w,h)/164),pad=Math.max(6,(w-146*s)/2),contentW=w-2*pad;
+  const letterY=9.3*s,miniY=21.3*s,miniDiameter=11*s;
+  const top=30*s,bottom=h-10*s;
+  const diameter=Math.max(0,Math.min((w-2*pad)/(2*compactExtent),(bottom-top)/(compactExtent+compactBottom)));
+  const cy=(top+bottom+diameter*(compactExtent-compactBottom))/2;
+  return {scale:s,pad,contentW,letterY,miniY,miniDiameter,diameter,cy};
+}
+export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,stroke:number,ratio:number){
+  const chars=Array.from(text.toLocaleUpperCase("pt-BR"));
+  const size=stroke*.79,anchor=Math.PI*1.5,end=Math.PI*(.75+1.5*ratio);
+  ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
+  const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
+  const width=widths.reduce((a,b)=>a+b,0),fit=Math.min(1,r*1.48/width);
+  const capAngle=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
+  let offset=-width*fit/2;
+  for(let i=0;i<chars.length;i++){
+    const char=chars[i],advance=widths[i]*fit,a=anchor+(offset+advance/2)/r;
+    offset+=advance;
+    if(char===" ")continue;
+    const half=advance/(2*r),edge=end+capAngle;
+    const onFill=ratio>0&&a+half<=edge;
+    const crosses=ratio>0&&a-half<edge&&!onFill;
+    ctx.save();ctx.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));ctx.rotate(a-anchor);ctx.scale(fit,fit);
+    if(crosses){
+      ctx.fillStyle="#101010";
+      const outline=size*.105;
+      for(const [dx,dy] of [[-outline,0],[outline,0],[0,-outline],[0,outline]])ctx.fillText(char,dx,dy);
+    }
+    ctx.fillStyle=onFill?"#101010":"#FFFFFF";
+    ctx.fillText(char,-size*.018,0);ctx.fillText(char,size*.018,0);ctx.fillText(char,0,0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
 const weekLabels=["D","S","T","Q","Q","S","S"]
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
@@ -75,6 +114,24 @@ export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240,missin
   return {scale,pad,edgeY,edgeBottom,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY,miniBottom,ringTopExtent,ringBottomExtent};
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
+  if(!wide){
+    const g=compactLayout(w,h),{scale:s,pad,contentW,letterY,miniY,miniDiameter,diameter,cy}=g;
+    const column=contentW/7;
+    data.week.forEach((day,i)=>{
+      const x=pad+(i+.5)*column,active=+day.date===+data.today.date,future=day.date>data.today.date;
+      if(active){ctx.fillStyle=metrics[0].color;ctx.beginPath();ctx.arc(x,letterY,5.3*s,0,Math.PI*2);ctx.fill()}
+      label(ctx,weekLabels[i],x,letterY,7.2*s,active?"#101010":future?"#96969C":"#E9E9EB","center",400,column*.84);
+      drawRings(ctx,day.values,x,miniY,miniDiameter,false,future);
+    });
+    if(diameter>0){
+      drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true);
+      metrics.forEach((m,i)=>{
+        const value=data.today.values[m.slot];
+        drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,diameter*(outerRadius-i*.10),diameter*.08,progress(value,m.goal));
+      });
+    }
+    return;
+  }
   const missing=data.today.values.some(v=>v===null);
   const {scale:s,pad,edgeY,edgeBottom,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY}=cardLayout(w,h,wide,large,missing);
   const left=pad,column=contentW/7;
@@ -105,9 +162,9 @@ export function ActivityView({data,width,height,wide=width>200,large=wide&&heigh
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
     <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide,large)}/>
-    {metrics.map((m,i)=><Text key={m.type} font={7.2*scale} fontWeight="bold" foregroundStyle="#000000"
+    {wide?metrics.map((m,i)=><Text key={m.type} font={7.2*scale} fontWeight="bold" foregroundStyle="#000000"
       lineLimit={1} minScaleFactor={.75} frame={{width:pillW-4*scale,height:pillH}}
-      position={{x:centers[i],y:pillY+pillH/2}}>{m.name.toUpperCase()}</Text>)}
+      position={{x:centers[i],y:pillY+pillH/2}}>{m.name.toUpperCase()}</Text>):null}
     {link?<Link url={link} accessibilityLabel={description+". Abrir Anéis de Passos"} frame={frame}>
       <Rectangle fill="black" opacity={.001} frame={frame}/>
     </Link>:null}
