@@ -54,15 +54,15 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
   return width*fit
 }
 // Largest diameter that fits the actual 270-degree arc between header and pills.
-export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240){
+export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240,missing=false){
   const scale=Math.max(.45,Math.min(w,h)/160);
   // Same centered content frame as Ativos: 6 pt horizontal minimum,
-  // 8 pt vertical, and the same nominal content width and fitting rule.
+  // Same lateral fit as Ativos; vertical insets match the visible ink in the iOS comparison.
   const designWidth=wide?304:146,designHeight=large?201:146;
   const marketScale=Math.max(0,Math.min(1,(w-12)/designWidth,(h-16)/designHeight));
   const contentW=designWidth*marketScale,pad=(w-contentW)/2;
-  const edgeY=8;
-  const legendH=23*scale,pillH=11.5*scale,pillY=h-edgeY-legendH;
+  const edgeY=12.5,edgeBottom=12;
+  const legendH=(missing?31:23)*scale,pillH=11.5*scale,pillY=h-edgeBottom-legendH;
   const ringTop=edgeY+36*scale,ringBottom=pillY-5*scale;
   const diameter=Math.max(0,Math.min((w-2*pad)/.974,(ringBottom-ringTop)/.85));
   const miniDiameter=Math.min(contentW/7*.74,19*scale);
@@ -72,15 +72,16 @@ export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240){
   const gap=4*scale,columnWidth=(contentW-2*gap)/3;
   const pillW=Math.min(columnWidth,44*scale);
   const centers=[pad+pillW/2,w/2,w-pad-pillW/2];
-  return {scale,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY,miniBottom,ringTopExtent,ringBottomExtent};
+  return {scale,pad,edgeY,edgeBottom,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY,miniBottom,ringTopExtent,ringBottomExtent};
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
-  const {scale:s,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY}=cardLayout(w,h,wide,large);
+  const missing=data.today.values.some(v=>v===null);
+  const {scale:s,pad,edgeY,edgeBottom,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY}=cardLayout(w,h,wide,large,missing);
   const left=pad,column=contentW/7;
   data.week.forEach((day,i)=>{
     const x=left+(i+.5)*column,active=+day.date===+data.today.date;
     const future=day.date>data.today.date;
-    const letterY=edgeY+5*s;
+    const letterY=edgeY+5.7*s;
     if(active){ctx.fillStyle=metrics[0].color;ctx.beginPath();ctx.arc(x,letterY,5.7*s,0,Math.PI*2);ctx.fill()}
     label(ctx,weekLabels[i],x,letterY,8*s,active?"#FFFFFF":future?"#77777D":"#B2B2BA","center",400,column*.84);
     if(diameter>0)drawRings(ctx,day.values,x,miniY,miniDiameter,false,future);
@@ -94,12 +95,12 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
     ctx.closePath();ctx.fill();
     label(ctx,pillValue(m,data.today.values[m.slot]),center,pillY+18.4*s,8.2*s,m.color,"center",400,columnWidth-4*s);
   });
-  if(data.today.values.some(v=>v===null))
-    label(ctx,"Toque para conferir Saúde",w/2,h-edgeY,6*s,"#B0B1B7","center",400,w*.86);
+  if(missing)
+    label(ctx,"Toque para conferir Saúde",w/2,h-edgeBottom-2.7*s,6*s,"#B0B1B7","center",400,w*.86);
 }
 export function ActivityView({data,width,height,wide=width>200,large=wide&&height>240,link}:{data:Report;width:number;height:number;wide?:boolean;large?:boolean;link?:string}){
   const frame={width,height},background=marketBackground()
-  const {scale,pillH,pillW,pillY,centers}=cardLayout(width,height,wide,large)
+  const {scale,pillH,pillW,pillY,centers}=cardLayout(width,height,wide,large,data.today.values.some(v=>v===null))
   const description=metrics.map(m=>m.name+": "+(data.today.values[m.slot]===null?"sem leitura":metricValue(m,data.today.values[m.slot]!))).join(", ")
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}

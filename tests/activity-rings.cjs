@@ -118,7 +118,7 @@ function run(host={}){
  assert.equal(String(model.metrics.map(m=>m.color)),'#F7114E,#A4FC00,#38E7E4')
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
- for(const [w,h] of [[155,155],[171,171],[364,170],[364,379]]){
+ for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]]){
   const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[],valueColors=[],arcs=[]
   const paint=new Proxy(ctx,{get(t,k){if(k==='arc')return (x,y,r,from,to)=>{arcs.push({x,y,r,from,to});return t.arc(x,y,r,from,to)};
     if(k==='drawImage')return (m,x,y,width,height)=>{assert(x>=0&&x+width<=w&&y>=0&&y+height<=h);drawn.push(m.systemName)};
@@ -144,19 +144,19 @@ function run(host={}){
   const nominal=w<=200?146:304, heightBand=w>200&&h>240?201:146;
   const expectedWidth=nominal*Math.min(1,(w-12)/nominal,(h-16)/heightBand);
   assert.equal(geometry.contentW,expectedWidth);
-  assert.equal(geometry.pad,(w-expectedWidth)/2);assert.equal(geometry.edgeY,8);
+  assert.equal(geometry.pad,(w-expectedWidth)/2);assert.equal(geometry.edgeY,12.5);assert.equal(geometry.edgeBottom,12);
+
+  assert(Math.abs(geometry.pillY+23*geometry.scale-(h-12))<1e-7);
   assert(Math.abs(geometry.centers[0]-geometry.pillW/2-geometry.pad)<1e-7);
   assert(Math.abs(geometry.centers[2]+geometry.pillW/2-(w-geometry.pad))<1e-7);
-  assert(geometry.diameter>Math.min(w*.41,64*h/160));
+  assert(geometry.diameter>Math.min(w*.39,59*h/160));
   const gapAbove=geometry.cy-geometry.diameter*geometry.ringTopExtent-geometry.miniBottom;
   const gapBelow=geometry.pillY-geometry.cy-geometry.diameter*geometry.ringBottomExtent;
   assert(gapAbove>=4*geometry.scale&&gapBelow>=4*geometry.scale);
   assert(Math.abs(gapAbove-gapBelow)<1e-7);
-  if(w<=200){
-    const priorCy=geometry.edgeY+36*geometry.scale+
-      (geometry.pillY-5*geometry.scale-(geometry.edgeY+36*geometry.scale)-geometry.diameter*.85)/2+geometry.diameter*.487;
-    assert(geometry.cy<priorCy);
-  }
+  const missingGeometry=view.cardLayout(w,h,w>200,w>200&&h>240,true);
+  assert(Math.abs(missingGeometry.pillY+8*geometry.scale-geometry.pillY)<1e-7);
+  assert.equal(missingGeometry.pad,geometry.pad);
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
   assert.deepEqual(textCalls.slice(0,7),["D","S","T","Q","Q","S","S"]);
@@ -166,7 +166,7 @@ function run(host={}){
     const x=geometry.pad+(i+.5)*geometry.contentW/7;
     assert.equal(mini.filter(a=>Math.abs(a.x-x)<1e-7&&a.from===-Math.PI/2&&a.to-a.from===2*Math.PI).length>=3,true);
   }
-  assert.equal(arcs.filter(a=>a.y===geometry.edgeY+5*geometry.scale&&a.r===5.7*geometry.scale).length,1);
+  assert.equal(arcs.filter(a=>a.y===geometry.edgeY+5.7*geometry.scale&&a.r===5.7*geometry.scale).length,1);
   assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7H30 / 8H","7.542/10.000","400 / 800 KCAL"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])
   assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#F7114E","#A4FC00","#38E7E4"])
   const overlays=view.ActivityView({data:v,width:w,height:h}).children[2]
@@ -187,5 +187,5 @@ function run(host={}){
   if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
   ctx.clearRect(0,0,w,h);view.drawCard(paint,w,h,fallback,w>200)
  }
- console.log('PASS: weekly dates/history, sleep wake date, duplicate stages, awake exclusions, workout clipping and overlap, no step double-count, 3 metrics, real zero, privacy, midnight, and 4 Canvas sizes.')
+ console.log('PASS: weekly dates/history, sleep wake date, duplicate stages, awake exclusions, workout clipping and overlap, no step double-count, 3 metrics, real zero, privacy, midnight, and 5 Canvas sizes.')
 })().catch(e=>{console.error(e);process.exitCode=1})
