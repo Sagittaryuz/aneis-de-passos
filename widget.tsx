@@ -9,7 +9,7 @@ async function main(){
   }
   const now=new Date(),data=await readToday(now),{width,height}=Widget.displaySize
   const link=Script.createRunSingleURLScheme(Script.name)
-  Widget.present(<ActivityView data={data} width={width} height={height} wide={family!=="systemSmall"} link={link}/>,
+  Widget.present(<ActivityView data={data} width={width} height={height} wide={family!=="systemSmall"} large={family==="systemLarge"||family==="systemExtraLarge"} link={link}/>,
     {policy:"after",date:nextRefresh(now,data.steps===null||data.today.values.some(n=>n===null))})
 }
 main()

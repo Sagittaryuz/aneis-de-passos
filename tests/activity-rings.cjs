@@ -138,7 +138,14 @@ function run(host={}){
     }})
   ctx.fillStyle="#1E1E1E";ctx.fillRect(0,0,w,h);
   const {Image}=require("@napi-rs/canvas");const bg=new Image();bg.src=Buffer.from(real.load("background.ts").assetsBackground,"base64");ctx.drawImage(bg,0,0,w,h);
-  const geometry=view.cardLayout(w,h);assert(geometry.diameter>Math.min(w*.43,68*h/160));
+  const geometry=view.cardLayout(w,h);
+  const nominal=w<=200?146:304, heightBand=w>200&&h>240?201:146;
+  const expectedWidth=nominal*Math.min(1,(w-12)/nominal,(h-16)/heightBand);
+  assert.equal(geometry.contentW,expectedWidth);
+  assert.equal(geometry.pad,(w-expectedWidth)/2);assert.equal(geometry.edgeY,8);
+  assert(Math.abs(geometry.centers[0]-geometry.pillW/2-geometry.pad)<1e-7);
+  assert(Math.abs(geometry.centers[2]+geometry.pillW/2-(w-geometry.pad))<1e-7);
+  assert(geometry.diameter>Math.min(w*.43,68*h/160));
   assert(geometry.cy-geometry.diameter*.487>=39*geometry.scale-1e-7);
   assert(geometry.cy+geometry.diameter*.363<=geometry.pillY-5*geometry.scale+1e-7);
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});

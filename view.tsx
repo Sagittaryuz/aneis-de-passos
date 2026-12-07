@@ -50,24 +50,30 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
   return width*fit
 }
 // Largest diameter that fits the actual 270-degree arc between header and pills.
-export function cardLayout(w:number,h:number){
-  const scale=Math.max(.45,Math.min(w,h)/160), pad=10*scale;
-  const legendH=23*scale,pillH=11.5*scale,pillY=h-pad-legendH;
+export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240){
+  const scale=Math.max(.45,Math.min(w,h)/160);
+  // Same centered content frame as Ativos: 6 pt horizontal minimum,
+  // 8 pt vertical, and the same nominal content width and fitting rule.
+  const designWidth=wide?304:146,designHeight=large?201:146;
+  const marketScale=Math.max(0,Math.min(1,(w-12)/designWidth,(h-16)/designHeight));
+  const contentW=designWidth*marketScale,pad=(w-contentW)/2;
+  const edgeY=8;
+  const legendH=23*scale,pillH=11.5*scale,pillY=h-edgeY-legendH;
   const ringTop=39*scale,ringBottom=pillY-5*scale;
   const diameter=Math.max(0,Math.min((w-2*pad)/.974,(ringBottom-ringTop)/.85));
   const cy=ringTop+(ringBottom-ringTop-diameter*.85)/2+diameter*.487;
-  const gap=4*scale,columnWidth=(w-2*pad-2*gap)/3;
-  const pillW=Math.min(columnWidth-2*scale,44*scale);
-  const centers=metrics.map((_,i)=>pad+columnWidth/2+i*(columnWidth+gap));
-  return {scale,pad,pillH,pillY,pillW,columnWidth,centers,diameter,cy};
+  const gap=4*scale,columnWidth=(contentW-2*gap)/3;
+  const pillW=Math.min(columnWidth,44*scale);
+  const centers=[pad+pillW/2,w/2,w-pad-pillW/2];
+  return {scale,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy};
 }
-export function drawCard(ctx:any,w:number,h:number,data:Report,_wide:boolean){
-  const {scale:s,pillH,pillY,pillW,columnWidth,centers,diameter,cy}=cardLayout(w,h);
-  const left=w*.11,column=(w-left*2)/7;
+export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
+  const {scale:s,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy}=cardLayout(w,h,wide,large);
+  const left=pad,column=contentW/7;
   data.week.forEach((day,i)=>{
     const x=left+(i+.5)*column,active=+day.date===+data.today.date;
     const future=day.date>data.today.date;
-    label(ctx,weekLabels[i],x,9*s,7.4*s,"#A1A1A6","center",400,column*.84);
+    label(ctx,weekLabels[i],x,edgeY+3*s,7.4*s,"#A1A1A6","center",400,column*.84);
     if(active){ctx.fillStyle="#FF8037";ctx.beginPath();ctx.arc(x,21*s,6.2*s,0,Math.PI*2);ctx.fill()}
     label(ctx,String(day.date.getDate()),x,21*s,9.3*s,active?"#FFFFFF":future?"#696970":"#C8C8CD","center",400,column*.90);
     if(diameter>0)drawRings(ctx,day.values,x,33*s,Math.min(column*.65,12*s),false,future);
@@ -82,15 +88,15 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,_wide:boolean){
     label(ctx,pillValue(m,data.today.values[m.slot]),center,pillY+18.4*s,8.2*s,m.color,"center",400,columnWidth-4*s);
   });
   if(data.today.values.some(v=>v===null))
-    label(ctx,"Toque para conferir Saúde",w/2,h-4.3*s,6*s,"#B0B1B7","center",400,w*.86);
+    label(ctx,"Toque para conferir Saúde",w/2,h-edgeY,6*s,"#B0B1B7","center",400,w*.86);
 }
-export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){
+export function ActivityView({data,width,height,wide=width>200,large=wide&&height>240,link}:{data:Report;width:number;height:number;wide?:boolean;large?:boolean;link?:string}){
   const frame={width,height},background=marketBackground()
-  const {scale,pillH,pillW,pillY,centers}=cardLayout(width,height)
+  const {scale,pillH,pillW,pillY,centers}=cardLayout(width,height,wide,large)
   const description=metrics.map(m=>m.name+": "+(data.today.values[m.slot]===null?"sem leitura":metricValue(m,data.today.values[m.slot]!))).join(", ")
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
-    <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide)}/>
+    <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide,large)}/>
     {metrics.map((m,i)=><Text key={m.type} font={7.2*scale} fontWeight="bold" foregroundStyle="#000000"
       lineLimit={1} minScaleFactor={.75} frame={{width:pillW-4*scale,height:pillH}}
       position={{x:centers[i],y:pillY+pillH/2}}>{m.name.toUpperCase()}</Text>)}
