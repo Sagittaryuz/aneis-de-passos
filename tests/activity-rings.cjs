@@ -124,6 +124,7 @@ function run(host={}){
     const ativosScale=Math.min(1,(w-12)/146,(h-16)/146),ativosScaleY=(h-16)/146;
     assert.equal(g.pad,(w-146*ativosScale)/2);
     assert.equal(g.top,8+5*ativosScaleY);
+    assert(g.miniY-g.letterY>=13*g.scale);
     assert.equal(g.bottom,8+141*ativosScaleY);
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<=g.bottom+1e-7);
     const placement=[0,.05,.3,.5,.8,1].map(p=>view.arcLabelPlacement(40,11,p,31));
@@ -144,7 +145,7 @@ function run(host={}){
       ["missing",[null,null,null]],
       ["large-values",[150000,123456789,98765]],
     ]){
-      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[];
+      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[],days=[];
       const paint=new Proxy(ctx,{get(t,k){
         if(k==="drawImage")return (icon,x,y,sw,sh)=>{
           assert(x>=0&&y>=0&&x+sw<=w&&y+sh<=h);
@@ -158,6 +159,8 @@ function run(host={}){
           const m=t.getTransform(),xx=m.a*x+m.c*y+m.e,yy=m.b*x+m.d*y+m.f;
           const txt=t.measureText(ch),width=txt.width*Math.hypot(m.a,m.b);
           assert(xx-width/2>=0&&xx+width/2<=w&&yy>=0&&yy<=h, "glyph cropped");
+          if(!m.e&&/^[DSTQ]$/.test(ch))days.push(ch);
+          if(m.e&&/^rgba\(/.test(t.fillStyle))shadows.push(Math.hypot(x,y));
           if(m.e&&x===0&&y===0){
             const r=Math.hypot(xx-w/2,yy-g.cy),idx=Math.round((.434-r/g.diameter)/.10);
             assert(idx>=0&&idx<3&&Math.abs(r-g.diameter*(.434-idx*.10))<1e-5);
@@ -173,6 +176,8 @@ function run(host={}){
       const wanted=model.metrics.map(m=>data[m.slot]===null?"–":model.metricValue(m,data[m.slot]).replace(/ /g,"").toUpperCase());
       assert.deepEqual(glyphs.map(z=>z.join("")),Array.from(wanted));
       assert.deepEqual(icons,["moon.fill","figure.walk","flame.fill"]);
+      assert.deepEqual(days,Array.from("DSTQQSS").flatMap(day=>Array(5).fill(day)));
+      assert(shadows.length>0&&shadows.every(offset=>offset>0&&offset<.5));
       if(name==="empty"||name==="missing")assert(fills.every(f=>f==="#FFFFFF"));
       if(name==="filled")assert(fills.every(f=>f==="#101010"));
       if(process.env.ACTIVITY_PREVIEW&&w===164&&(name==="filled"||name==="empty")){
@@ -221,8 +226,8 @@ function run(host={}){
   assert.equal(missingGeometry.pad,geometry.pad);
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
-  assert.deepEqual(textCalls.slice(0,7),["D","S","T","Q","Q","S","S"]);
-  assert.equal(textCalls.length,10);
+  assert.deepEqual(textCalls.slice(0,35),Array.from("DSTQQSS").flatMap(day=>Array(5).fill(day)));
+  assert.equal(textCalls.length,38);
   const mini=arcs.filter(a=>Math.abs(a.y-(geometry.edgeY+22*geometry.scale))<1e-7);
   for(let i=0;i<7;i++){
     const x=geometry.pad+(i+.5)*geometry.contentW/7;
