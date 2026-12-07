@@ -121,7 +121,17 @@ function run(host={}){
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]]){
   if(w<=200){
     const g=view.compactLayout(w,h),stroke=g.diameter*.08;
-    assert(2*g.diameter*(.434+.04)>=w*.84);
+    const ativosScale=Math.min(1,(w-12)/146,(h-16)/146),ativosScaleY=(h-16)/146;
+    assert.equal(g.pad,(w-146*ativosScale)/2);
+    assert.equal(g.top,8+5*ativosScaleY);
+    assert.equal(g.bottom,8+141*ativosScaleY);
+    assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<=g.bottom+1e-7);
+    const placement=[0,.05,.3,.5,.8,1].map(p=>view.arcLabelPlacement(40,11,p,31));
+    assert(placement[5].angle-placement[2].angle>Math.PI*.9,"labels travel with progress");
+    for(const [i,p] of [.3,.5,.8,1].entries()){
+      const a=placement[i+2];
+      assert(a.angle+31*a.fit/80<a.end-11*.5/40&&Math.abs(a.end-Math.PI*(.75+1.5*p))<1e-9);
+    }
     assert(g.cy-g.diameter*(.434+.04)>g.miniY+g.miniDiameter*.487);
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
     const small=view.ActivityView({data:v,width:w,height:h});
@@ -130,12 +140,20 @@ function run(host={}){
       ["filled",[500,7450,420]],
       ["empty",[0,0,0]],
       ["partial",[400,5000,390]],
+      ["tiny",[1,2,1]],
       ["missing",[null,null,null]],
       ["large-values",[150000,123456789,98765]],
     ]){
-      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[];
+      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[];
       const paint=new Proxy(ctx,{get(t,k){
-        if(k==="drawImage")return ()=>assert.fail("small view should not draw icons over the values");
+        if(k==="drawImage")return (icon,x,y,sw,sh)=>{
+          assert(x>=0&&y>=0&&x+sw<=w&&y+sh<=h);
+          const i=icons.length,m=model.metrics[i],r=g.diameter*(.434-i*.10);
+          const end=Math.PI*(.75+1.5*model.progress(data[m.slot],m.goal));
+          assert(Math.abs(x+sw/2-(w/2+r*Math.cos(end)))<1e-6);
+          assert(Math.abs(y+sh/2-(g.cy+r*Math.sin(end)))<1e-6);
+          icons.push(icon.systemName);
+        };
         if(k==="fillText")return (ch,x,y)=>{
           const m=t.getTransform(),xx=m.a*x+m.c*y+m.e,yy=m.b*x+m.d*y+m.f;
           const txt=t.measureText(ch),width=txt.width*Math.hypot(m.a,m.b);
@@ -154,8 +172,9 @@ function run(host={}){
       view.drawCard(paint,w,h,actual,false);
       const wanted=model.metrics.map(m=>data[m.slot]===null?"–":model.metricValue(m,data[m.slot]).replace(/ /g,"").toUpperCase());
       assert.deepEqual(glyphs.map(z=>z.join("")),Array.from(wanted));
+      assert.deepEqual(icons,["moon.fill","figure.walk","flame.fill"]);
       if(name==="empty"||name==="missing")assert(fills.every(f=>f==="#FFFFFF"));
-      if(name==="partial")assert(fills.includes("#FFFFFF")&&fills.includes("#101010"));
+      if(name==="filled")assert(fills.every(f=>f==="#101010"));
       if(process.env.ACTIVITY_PREVIEW&&w===164&&(name==="filled"||name==="empty")){
         fs.writeFileSync(process.env.ACTIVITY_PREVIEW.replace(/\\.png$/,"")+"-"+name+".png",canvas.toBuffer("image/png"));
       }

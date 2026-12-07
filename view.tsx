@@ -36,31 +36,50 @@ const ringTopExtent=outerRadius+ringHalfStroke;
 const ringBottomExtent=outerRadius*Math.SQRT1_2+ringHalfStroke;
 const compactExtent=outerRadius+.04;
 const compactBottom=outerRadius*Math.SQRT1_2+.04;
-// Match the approved small mockup: leave the week at the top and use the rest for the rings.
+// Same 146-point grid and fit as Popular Scripting (Ativos), with the
+// first and last visible rows inset from the vertically centered content band.
 export function compactLayout(w:number,h:number){
-  const s=Math.max(.1,Math.min(w,h)/164),pad=Math.max(6,(w-146*s)/2),contentW=w-2*pad;
-  const letterY=9.3*s,miniY=21.3*s,miniDiameter=11*s;
-  const top=30*s,bottom=h-10*s;
-  const diameter=Math.max(0,Math.min((w-2*pad)/(2*compactExtent),(bottom-top)/(compactExtent+compactBottom)));
-  const cy=(top+bottom+diameter*(compactExtent-compactBottom))/2;
-  return {scale:s,pad,contentW,letterY,miniY,miniDiameter,diameter,cy};
+  const s=Math.max(0,Math.min(1,(w-12)/146,(h-16)/146)),scaleY=Math.max(0,(h-16)/146);
+  const contentW=146*s,pad=(w-contentW)/2,top=8+5*scaleY,bottom=8+141*scaleY;
+  const dayRadius=5.3*s,letterY=top+dayRadius,miniY=letterY+11.3*s,miniDiameter=11*s;
+  const ringTop=miniY+miniDiameter*ringTopExtent+4*s;
+  const diameter=Math.max(0,Math.min(contentW/(2*compactExtent),(bottom-ringTop)/(compactExtent+compactBottom)));
+  const cy=ringTop+diameter*compactExtent;
+  return {scale:s,pad,contentW,top,bottom,ringTop,letterY,dayRadius,miniY,miniDiameter,diameter,cy};
+}
+export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number){
+  const start=Math.PI*.75,sweep=Math.PI*1.5,end=start+ratio*sweep;
+  const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
+  const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
+  // Anchor the trailing edge to progress. A tiny segment cannot fit
+  // the whole value, so keep it readable by using the adjacent dark track.
+  const iconClear=stroke*.58/r;
+  const before=end-iconClear-half-margin;
+  const angle=before-half>=start-cap+margin?before:end+iconClear+half+margin;
+  return {angle,end,fit,cap,direction:Math.sin(angle)>0?-1:1};
 }
 export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,stroke:number,ratio:number){
   const chars=Array.from(text.toLocaleUpperCase("pt-BR"));
-  const size=stroke*.79,anchor=Math.PI*1.5,end=Math.PI*(.75+1.5*ratio);
+  const size=stroke*.79;
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
   const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
-  const width=widths.reduce((a,b)=>a+b,0),fit=Math.min(1,r*1.48/width);
-  const capAngle=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
+  const width=widths.reduce((a,b)=>a+b,0);
+  const {angle,end,fit,cap,direction}=arcLabelPlacement(r,stroke,ratio,width);
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
-    const char=chars[i],advance=widths[i]*fit,a=anchor+(offset+advance/2)/r;
+    const char=chars[i],advance=widths[i]*fit,a=angle+direction*(offset+advance/2)/r;
     offset+=advance;
     if(char===" ")continue;
-    const half=advance/(2*r),edge=end+capAngle;
+    const half=advance/(2*r),edge=end+cap;
     const onFill=ratio>0&&a+half<=edge;
     const crosses=ratio>0&&a-half<edge&&!onFill;
-    ctx.save();ctx.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));ctx.rotate(a-anchor);ctx.scale(fit,fit);
+    ctx.save();ctx.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));ctx.rotate(a+direction*Math.PI/2);ctx.scale(fit,fit);
+    // Render an offset shadow with native-safe fillText calls, plus a
+    // light inner edge on dark digits for a subtle engraved finish.
+    ctx.fillStyle=onFill?"rgba(0,0,0,0.34)":"rgba(0,0,0,0.78)";
+    const shadow=size*.11;
+    for(const dx of [-shadow*.55,shadow*.55])ctx.fillText(char,dx,shadow);
+    if(onFill){ctx.fillStyle="rgba(255,255,255,0.28)";ctx.fillText(char,0,-size*.08)}
     if(crosses){
       ctx.fillStyle="#101010";
       const outline=size*.105;
@@ -115,11 +134,12 @@ export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240,missin
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
   if(!wide){
-    const g=compactLayout(w,h),{scale:s,pad,contentW,letterY,miniY,miniDiameter,diameter,cy}=g;
+    const g=compactLayout(w,h),{scale:s,pad,contentW,letterY,dayRadius,miniY,miniDiameter,diameter,cy}=g;
     const column=contentW/7;
     data.week.forEach((day,i)=>{
-      const x=pad+(i+.5)*column,active=+day.date===+data.today.date,future=day.date>data.today.date;
-      if(active){ctx.fillStyle=metrics[0].color;ctx.beginPath();ctx.arc(x,letterY,5.3*s,0,Math.PI*2);ctx.fill()}
+      const edge=Math.max(dayRadius,miniDiameter*ringTopExtent);
+      const x=pad+edge+i*(contentW-2*edge)/6,active=+day.date===+data.today.date,future=day.date>data.today.date;
+      if(active){ctx.fillStyle=metrics[0].color;ctx.beginPath();ctx.arc(x,letterY,dayRadius,0,Math.PI*2);ctx.fill()}
       label(ctx,weekLabels[i],x,letterY,7.2*s,active?"#101010":future?"#96969C":"#E9E9EB","center",400,column*.84);
       drawRings(ctx,day.values,x,miniY,miniDiameter,false,future);
     });
@@ -127,7 +147,11 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
       drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true);
       metrics.forEach((m,i)=>{
         const value=data.today.values[m.slot];
-        drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,diameter*(outerRadius-i*.10),diameter*.08,progress(value,m.goal));
+        const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
+        drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio);
+        const end=Math.PI*(.75+1.5*ratio),side=stroke*.60;
+        const x=w/2+r*Math.cos(end),y=cy+r*Math.sin(end);
+        ctx.drawImage({systemName:m.symbol,tintColor:ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
       });
     }
     return;
