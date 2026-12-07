@@ -9,8 +9,8 @@ function marketBackground(){
   if(backgroundImage===undefined){try{backgroundImage=UIImage.fromBase64String(assetsBackground)||null}catch{backgroundImage=null}}
   return backgroundImage
 }
-const first=Math.PI*.75,sweep=Math.PI*1.5
 export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false){
+  const first=showIcons?Math.PI*.75:-Math.PI/2,sweep=showIcons?Math.PI*1.5:Math.PI*2;
   ctx.save();ctx.globalAlpha=dim?.44:1
   metrics.forEach((m,i)=>{
     const radius=diameter*(.434-i*.126),stroke=diameter*.106
@@ -30,7 +30,7 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
   })
   ctx.restore()
 }
-const weekLabels=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"]
+const weekLabels=["D","S","T","Q","Q","S","S"]
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
 function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",_weight=400,maxWidth=Infinity){
@@ -60,13 +60,13 @@ export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240){
   const contentW=designWidth*marketScale,pad=(w-contentW)/2;
   const edgeY=8;
   const legendH=23*scale,pillH=11.5*scale,pillY=h-edgeY-legendH;
-  const ringTop=39*scale,ringBottom=pillY-5*scale;
+  const ringTop=edgeY+36*scale,ringBottom=pillY-5*scale;
   const diameter=Math.max(0,Math.min((w-2*pad)/.974,(ringBottom-ringTop)/.85));
   const cy=ringTop+(ringBottom-ringTop-diameter*.85)/2+diameter*.487;
   const gap=4*scale,columnWidth=(contentW-2*gap)/3;
   const pillW=Math.min(columnWidth,44*scale);
   const centers=[pad+pillW/2,w/2,w-pad-pillW/2];
-  return {scale,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy};
+  return {scale,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,ringTop};
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
   const {scale:s,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy}=cardLayout(w,h,wide,large);
@@ -74,10 +74,10 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
   data.week.forEach((day,i)=>{
     const x=left+(i+.5)*column,active=+day.date===+data.today.date;
     const future=day.date>data.today.date;
-    label(ctx,weekLabels[i],x,edgeY+3*s,7.4*s,"#A1A1A6","center",400,column*.84);
-    if(active){ctx.fillStyle="#FF8037";ctx.beginPath();ctx.arc(x,21*s,6.2*s,0,Math.PI*2);ctx.fill()}
-    label(ctx,String(day.date.getDate()),x,21*s,9.3*s,active?"#FFFFFF":future?"#696970":"#C8C8CD","center",400,column*.90);
-    if(diameter>0)drawRings(ctx,day.values,x,33*s,Math.min(column*.65,12*s),false,future);
+    const letterY=edgeY+5*s,miniY=edgeY+22*s;
+    if(active){ctx.fillStyle=metrics[0].color;ctx.beginPath();ctx.arc(x,letterY,5.7*s,0,Math.PI*2);ctx.fill()}
+    label(ctx,weekLabels[i],x,letterY,8*s,active?"#FFFFFF":future?"#77777D":"#B2B2BA","center",400,column*.84);
+    if(diameter>0)drawRings(ctx,day.values,x,miniY,Math.min(column*.74,19*s),false,future);
   });
   if(diameter>0)drawRings(ctx,data.today.values,w/2,cy,diameter,true);
   metrics.forEach((m,i)=>{

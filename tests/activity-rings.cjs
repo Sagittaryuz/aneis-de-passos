@@ -119,15 +119,16 @@ function run(host={}){
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
  for(const [w,h] of [[155,155],[171,171],[364,170],[364,379]]){
-  const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[],valueColors=[]
-  const paint=new Proxy(ctx,{get(t,k){if(k==='drawImage')return (m,x,y,width,height)=>{assert(x>=0&&x+width<=w&&y>=0&&y+height<=h);drawn.push(m.systemName)};
+  const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[],valueColors=[],arcs=[]
+  const paint=new Proxy(ctx,{get(t,k){if(k==='arc')return (x,y,r,from,to)=>{arcs.push({x,y,r,from,to});return t.arc(x,y,r,from,to)};
+    if(k==='drawImage')return (m,x,y,width,height)=>{assert(x>=0&&x+width<=w&&y>=0&&y+height<=h);drawn.push(m.systemName)};
     if(k==='fillText')return (value,x,y)=>{
       assert.equal(value,value.toLocaleUpperCase("pt-BR"));
       if(value.includes("/"))valueColors.push(t.fillStyle);
       const a=t.getTransform(),xx=a.a*x+a.e,yy=a.d*y+a.f,ink=t.measureText(value),width=ink.width*a.a
       const left=t.textAlign==='center'?xx-width/2:xx
       assert(left>=-.05&&left+width<=w+.05,`text ${value} crops at ${w}x${h}`)
-      if(['SEG','TER','QUA','QUI','SEX','SÁB','DOM'].includes(value)){
+      if(/^[DSTQ]$/.test(value)){
         assert(width<=w*.79/7+.1||w>200,`weekday columns overlap: ${value}`)
       }
       assert(yy>=0&&yy<=h,`text ${value} outside height`)
@@ -146,11 +147,19 @@ function run(host={}){
   assert.equal(geometry.pad,(w-expectedWidth)/2);assert.equal(geometry.edgeY,8);
   assert(Math.abs(geometry.centers[0]-geometry.pillW/2-geometry.pad)<1e-7);
   assert(Math.abs(geometry.centers[2]+geometry.pillW/2-(w-geometry.pad))<1e-7);
-  assert(geometry.diameter>Math.min(w*.43,68*h/160));
-  assert(geometry.cy-geometry.diameter*.487>=39*geometry.scale-1e-7);
+  assert(geometry.diameter>Math.min(w*.41,64*h/160));
+  assert(geometry.cy-geometry.diameter*.487>=geometry.ringTop-1e-7);
   assert(geometry.cy+geometry.diameter*.363<=geometry.pillY-5*geometry.scale+1e-7);
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
+  assert.deepEqual(textCalls.slice(0,7),["D","S","T","Q","Q","S","S"]);
+  assert.equal(textCalls.length,10);
+  const mini=arcs.filter(a=>Math.abs(a.y-(geometry.edgeY+22*geometry.scale))<1e-7);
+  for(let i=0;i<7;i++){
+    const x=geometry.pad+(i+.5)*geometry.contentW/7;
+    assert.equal(mini.filter(a=>Math.abs(a.x-x)<1e-7&&a.from===-Math.PI/2&&a.to-a.from===2*Math.PI).length>=3,true);
+  }
+  assert.equal(arcs.filter(a=>a.y===geometry.edgeY+5*geometry.scale&&a.r===5.7*geometry.scale).length,1);
   assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7H30 / 8H","7.542/10.000","400 / 800 KCAL"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])
   assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#F7114E","#A4FC00","#38E7E4"])
   const overlays=view.ActivityView({data:v,width:w,height:h}).children[2]
