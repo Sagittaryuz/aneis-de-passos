@@ -14,17 +14,15 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
   ctx.save();ctx.globalAlpha=dim?.44:1
   metrics.forEach((m,i)=>{
     const radius=diameter*(.434-i*.126),stroke=diameter*.106
-    const ratio=progress(values[i],m.goal)
+    const ratio=progress(values[m.slot],m.goal)
     ctx.lineWidth=stroke;ctx.lineCap="round";ctx.strokeStyle=m.track
     ctx.beginPath();ctx.arc(cx,cy,radius,first,first+sweep);ctx.stroke()
-    if(values[i]===null||(!showIcons&&ratio<=0))return
+    if(values[m.slot]===null||(!showIcons&&ratio<=0))return
     const end=first+ratio*sweep
-    const gradient=ctx.createLinearGradient(cx-radius,cy+radius,cx+radius,cy-radius)
-    gradient.addColorStop(0,m.from);gradient.addColorStop(1,m.to)
-    ctx.strokeStyle=gradient
+    ctx.strokeStyle=m.color
     if(ratio>0){ctx.beginPath();ctx.arc(cx,cy,radius,first,end);ctx.stroke()}
     const x=cx+radius*Math.cos(first),y=cy+radius*Math.sin(first)
-    ctx.fillStyle=m.from;ctx.beginPath();ctx.arc(x,y,stroke/2,0,2*Math.PI);ctx.fill()
+    ctx.fillStyle=m.color;ctx.beginPath();ctx.arc(x,y,stroke/2,0,2*Math.PI);ctx.fill()
     if(showIcons){
       const side=stroke*.65
       ctx.drawImage({systemName:m.symbol,tintColor:"white"},x-side/2,y-side/2,side,side)
@@ -79,15 +77,15 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,_wide:boolean){
     ctx.arc(x+r,pillY+r,r,Math.PI/2,Math.PI*1.5);
     ctx.arc(x+pillW-r,pillY+r,r,Math.PI*1.5,Math.PI*2.5);
     ctx.closePath();ctx.fill();
-    label(ctx,m.name,center,pillY+7*s,6.8*s,m.to,"center",400,pillW-6*s);
-    label(ctx,pillValue(i,data.today.values[i]),center,pillY+15.6*s,8.2*s,"#F1F1F3","center",400,pillW-6*s);
+    label(ctx,m.name,center,pillY+7*s,6.8*s,m.color,"center",400,pillW-6*s);
+    label(ctx,pillValue(m,data.today.values[m.slot]),center,pillY+15.6*s,8.2*s,"#F1F1F3","center",400,pillW-6*s);
   });
   if(data.today.values.some(v=>v===null))
     label(ctx,"Toque para conferir Saúde",w/2,h-4.3*s,6*s,"#B0B1B7","center",400,w*.86);
 }
 export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){
   const frame={width,height},background=marketBackground()
-  const description=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":metricValue(i,data.today.values[i]!))).join(", ")
+  const description=metrics.map(m=>m.name+": "+(data.today.values[m.slot]===null?"sem leitura":metricValue(m,data.today.values[m.slot]!))).join(", ")
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
     <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide)}/>

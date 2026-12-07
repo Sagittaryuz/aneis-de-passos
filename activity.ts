@@ -1,8 +1,10 @@
+// Display order is independent of the data slots used by Health readers.
 export const metrics = [
-  {type:"activeEnergyBurned",name:"Calorias",unit:"kcal",goal:800,from:"#FF3D39",to:"#FF9255",track:"#4D251A",symbol:"flame.fill"},
-  {type:"stepCount",name:"Passos",unit:"",goal:10000,from:"#21AD68",to:"#70EAA7",track:"#183B2C",symbol:"figure.walk"},
-  {type:"sleepAnalysis",name:"Sono",unit:"",goal:480,from:"#8764F7",to:"#CBA4FF",track:"#33274B",symbol:"moon.fill"},
+  {slot:2,type:"sleepAnalysis",name:"Sono",goal:480,color:"#F7114E",track:"#451329",symbol:"moon.fill"},
+  {slot:1,type:"stepCount",name:"Passos",goal:10000,color:"#A4FC00",track:"#263B13",symbol:"figure.walk"},
+  {slot:0,type:"activeEnergyBurned",name:"Calorias",goal:800,color:"#38E7E4",track:"#15393C",symbol:"flame.fill"},
 ] as const
+type Metric = typeof metrics[number]
 export const num = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0})
 export type Values = [number|null,number|null,number|null]
 export type Day = {date:Date,values:Values}
@@ -27,13 +29,12 @@ export function duration(minutes:number){
   const n=Math.round(minutes),h=Math.floor(n/60),m=n%60
   return h+"h"+(m?String(m).padStart(2,"0"):"")
 }
-export function metricValue(i:number,n:number){
-  return i===2?duration(n):num.format(n)+(i===0?" kcal":"")
+export function metricValue(m:Metric,n:number){
+  return m.type==="sleepAnalysis"?duration(n):num.format(n)+(m.type==="activeEnergyBurned"?" kcal":"")
 }
-export function pillValue(i:number,n:number|null){
-  const m=metrics[i]
-  if(i===2)return (n===null?"\u2013":duration(n))+" / "+duration(m.goal)
-  if(i===0)return (n===null?"\u2013":num.format(n))+" / "+m.goal+" kcal"
+export function pillValue(m:Metric,n:number|null){
+  if(m.type==="sleepAnalysis")return (n===null?"\u2013":duration(n))+" / "+duration(m.goal)
+  if(m.type==="activeEnergyBurned")return (n===null?"\u2013":num.format(n))+" / "+m.goal+" kcal"
   return (n===null?"\u2013":num.format(n))+"/"+num.format(m.goal)
 }
 function union(spans:Span[]){

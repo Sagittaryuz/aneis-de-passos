@@ -97,7 +97,7 @@ function run(host={}){
  const onlyAwake=model.sleepByWakeDay([{startDate:at(21,4),endDate:at(21,5),state:'awake'}],now)
  assert.equal(onlyAwake.size,0)
  assert.equal(model.duration(479.6),'8h');assert.equal(model.duration(432),'7h12')
- assert.equal(model.pillValue(2,null),'\u2013 / 8h')
+ assert.equal(model.pillValue(model.metrics[0],null),'\u2013 / 8h')
  const zero=await model.assemble({stat:async()=>0,summaries:async()=>[{date:new Date(2026,10,21),values:[0,0,0]}]},now)
  assert.equal(String(zero.today.values),'0,0,')
  const noHealth=run();assert((await noHealth.load('activity.ts').readToday(now)).today.values.every(x=>x===null))
@@ -105,8 +105,8 @@ function run(host={}){
  assert.equal(real.events[0].update.policy,'after');assert(real.events[0].node.props.link.includes('Anéis'))
  const painted=real.events[0].node.type(real.events[0].node.props);assert.equal(painted.props.widgetBackground,'#1E1E1E');assert.equal(painted.children[0].type,'Image');assert.equal(painted.children[1].props.opaque,false)
  const crossing=model.weekDates(new Date(2026,0,1));assert.equal(crossing[0].getDay(),0);assert.equal(crossing[0].getFullYear(),2025);assert.equal(crossing[6].getDay(),6);
- assert.equal(String(model.metrics.map(m=>m.type)),'activeEnergyBurned,stepCount,sleepAnalysis')
- assert.equal(String(model.metrics.map(m=>m.to)),'#FF9255,#70EAA7,#CBA4FF')
+ assert.equal(String(model.metrics.map(m=>m.type)),'sleepAnalysis,stepCount,activeEnergyBurned')
+ assert.equal(String(model.metrics.map(m=>m.color)),'#F7114E,#A4FC00,#38E7E4')
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
  for(const [w,h] of [[155,155],[171,171],[364,170],[364,379]]){
@@ -133,7 +133,7 @@ function run(host={}){
   assert(geometry.cy+geometry.diameter*.363<=geometry.pillY-5*geometry.scale+1e-7);
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
-  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["289 / 800 kcal","7.542/10.000","7h30 / 8h"]);assert.deepEqual(drawn,['flame.fill','figure.walk','moon.fill'])
+  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7h30 / 8h","7.542/10.000","289 / 800 kcal"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])
   if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
   ctx.clearRect(0,0,w,h);view.drawCard(paint,w,h,fallback,w>200)
  }
