@@ -53,6 +53,24 @@ function run(host={}){
  let prompt=0,reads=0,alerts=[]
  const ungranted=run({Health:{isHealthDataAvailable:true,queryStatistics:async()=>{reads++}},sdk:{Script:{requestAccess:async p=>{assert.equal(String(p),'health');prompt++;return []},exit(){}}},Dialog:{alert:async m=>alerts.push(m)}})
  ungranted.load('index.tsx');await new Promise(resolve=>setImmediate(resolve));assert.equal(prompt,1);assert.equal(reads,0);assert.match(alerts[0].message,/liberou/)
+ class Components {constructor(fields){Object.assign(this,fields)} static fromDate(d){return d}}
+ const buckets=[]
+ const historical=run({DateComponents:Components,HealthUnit:{kilocalorie:()=>"kcal",minute:()=>"min",count:()=>"count"},Health:{isHealthDataAvailable:true,
+   queryActivitySummaries:async()=>[summary(17,[250,null,1])],
+   queryStatistics:async(type)=>({sumQuantity:()=>type==="stepCount"?100:33}),
+   queryStatisticsCollection:async(type,opts)=>{
+     buckets.push(type);assert.equal(opts.intervalComponents.day,1);assert.equal(+opts.anchorDate,+new Date(2026,10,16));assert.equal(+opts.endDate,+new Date(2026,10,19));
+     return {statisticsFor(date){assert(date<opts.endDate);assert.equal(date.getHours(),12);return {sumQuantity(unit){
+       assert.equal(unit,type==="appleExerciseTime"?"min":"kcal");
+       return date.getDate()===16?(unit==="kcal"?101:0):date.getDate()===17?4:null
+     }}}}
+   }
+ }})
+ const history=await historical.load("activity.ts").readToday(new Date(2026,10,19,15))
+ assert.equal(String(history.week[0].values),"101,0,");assert.equal(String(history.week[1].values),"250,4,1");
+ assert(history.week[2].values.every(x=>x===null));assert(history.week[4].values.every(x=>x===null));
+ assert.equal(String(history.today.values),"33,33,");assert.equal(buckets.length,2);
+ await historical.load("activity.ts").readToday(new Date(2026,10,16,15));assert.equal(buckets.length,2);
  const zero=await model.assemble({stat:async()=>300,summaries:async()=>[{date:new Date(2026,10,22),values:[0,0,0]}]},now)
  assert.equal(String(zero.today.values),'0,0,0')
  const noHealth=run();assert((await noHealth.load('activity.ts').readToday(now)).today.values.every(x=>x===null))

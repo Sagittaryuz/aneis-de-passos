@@ -19,9 +19,11 @@ export function weekDates(now:Date){
 export function nextRefresh(now:Date,missing:boolean){return new Date(Math.min(+dayPlus(now,1),+now+(missing?15:20)*60000))}
 export function progress(value:number|null,goal:number){return value===null||goal<=0?0:Math.min(1,Math.max(0,value/goal))}
 const key=(d:Date)=>[d.getFullYear(),d.getMonth(),d.getDate()].join("/")
+type RingQuantity = "activeEnergyBurned"|"appleExerciseTime"
 type Readers = {
   stat:(type:"stepCount"|"activeEnergyBurned"|"appleExerciseTime",start:Date,end:Date)=>Promise<unknown>
   summaries:(start:Date,end:Date)=>Promise<DailySummary[]>
+  history?:(type:RingQuantity,dates:Date[],start:Date,end:Date)=>Promise<Map<string,number>>
   standing?:(start:Date,end:Date)=>Promise<Array<{date:Date,stood:boolean}>>
 }
 export async function assemble(read:Readers,now:Date):Promise<Report>{
@@ -45,6 +47,15 @@ export async function assemble(read:Readers,now:Date):Promise<Report>{
     values[2]=values[2]??hours.get(key(date))?.size??null
     return {date,values}
   })
+  const previous=week.filter(d=>d.date<start)
+  await Promise.all((["activeEnergyBurned","appleExerciseTime"] as const).map(async(type,i)=>{
+    const missing=previous.filter(d=>d.values[i]===null)
+    if(!read.history||!missing.length)return
+    try{
+      const found=await read.history(type,missing.map(d=>d.date),dates[0],start)
+      for(const d of missing)d.values[i]=normalize(found.get(key(d.date)))
+    }catch{/* No historical reading; leave the cell empty. */}
+  }))
   const today=week.find(d=>key(d.date)===key(now))!
   today.values=[today.values[0]??kcal,today.values[1]??minutes,today.values[2]]
   return {now,week,today,steps}
@@ -56,6 +67,20 @@ export function readToday(now=new Date()):Promise<Report>{
       const raw=await Health.queryStatistics(type,{startDate,endDate,statisticsOptions:"cumulativeSum"})
       const unit=type==="stepCount"?HealthUnit.count():type==="appleExerciseTime"?HealthUnit.minute():HealthUnit.kilocalorie()
       return raw?.sumQuantity(unit)??null
+    },
+    async history(type,dates,startDate,endDate){
+      const found=new Map<string,number>()
+      if(typeof Health==="undefined"||!Health.isHealthDataAvailable||typeof Health.queryStatisticsCollection!=="function"||typeof DateComponents!=="function")return found
+      const collection=await Health.queryStatisticsCollection(type,{startDate,endDate,anchorDate:startDate,
+        intervalComponents:new DateComponents({day:1}),statisticsOptions:"cumulativeSum"})
+      const unit=type==="appleExerciseTime"?HealthUnit.minute():HealthUnit.kilocalorie()
+      for(const date of dates){
+        // Use civil noon to reliably select the daily interval at DST boundaries.
+        const noon=new Date(date.getFullYear(),date.getMonth(),date.getDate(),12)
+        const value=normalize(collection?.statisticsFor(noon)?.sumQuantity(unit))
+        if(value!==null)found.set(key(date),value)
+      }
+      return found
     },
     async standing(startDate,endDate){
       if(typeof Health==="undefined"||!Health.isHealthDataAvailable||typeof Health.queryCategorySamples!=="function")return []
