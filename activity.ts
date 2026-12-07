@@ -22,16 +22,29 @@ const key=(d:Date)=>[d.getFullYear(),d.getMonth(),d.getDate()].join("/")
 type Readers = {
   stat:(type:"stepCount"|"activeEnergyBurned"|"appleExerciseTime",start:Date,end:Date)=>Promise<unknown>
   summaries:(start:Date,end:Date)=>Promise<DailySummary[]>
+  standing?:(start:Date,end:Date)=>Promise<Array<{date:Date,stood:boolean}>>
 }
 export async function assemble(read:Readers,now:Date):Promise<Report>{
   const dates=weekDates(now),start=localStart(now)
   const stat=(type:Parameters<Readers["stat"]>[0])=>Promise.resolve().then(()=>read.stat(type,start,now)).then(normalize).catch(()=>null)
-  const [steps,kcal,minutes,summaries]=await Promise.all([
+  const [steps,kcal,minutes,summaries,standing]=await Promise.all([
     stat("stepCount"),stat("activeEnergyBurned"),stat("appleExerciseTime"),
-    Promise.resolve().then(()=>read.summaries(dates[0],dayPlus(now,1))).catch(()=>[] as DailySummary[])
+    Promise.resolve().then(()=>read.summaries(dates[0],start)).catch(()=>[] as DailySummary[]),
+    Promise.resolve().then(()=>read.standing?.(dates[0],now)??[]).catch(()=>[])
   ])
   const mapped=new Map(summaries.filter(s=>s.date instanceof Date&&Number.isFinite(+s.date)&&s.date<=now).map(s=>[key(s.date),s.values.map(normalize) as Values]))
-  const week=dates.map(date=>({date,values:mapped.get(key(date))??empty()}))
+  const hours=new Map<string,Set<number>>()
+  for(const sample of standing){
+    if(!(sample.date instanceof Date)||!Number.isFinite(+sample.date)||sample.date<dates[0]||sample.date>now)continue
+    const k=key(sample.date),set=hours.get(k)??new Set<number>()
+    if(sample.stood)set.add(Math.floor(+sample.date/3600000))
+    hours.set(k,set)
+  }
+  const week=dates.map(date=>{
+    const values=mapped.get(key(date))??empty()
+    values[2]=values[2]??hours.get(key(date))?.size??null
+    return {date,values}
+  })
   const today=week.find(d=>key(d.date)===key(now))!
   today.values=[today.values[0]??kcal,today.values[1]??minutes,today.values[2]]
   return {now,week,today,steps}
@@ -44,14 +57,25 @@ export function readToday(now=new Date()):Promise<Report>{
       const unit=type==="stepCount"?HealthUnit.count():type==="appleExerciseTime"?HealthUnit.minute():HealthUnit.kilocalorie()
       return raw?.sumQuantity(unit)??null
     },
+    async standing(startDate,endDate){
+      if(typeof Health==="undefined"||!Health.isHealthDataAvailable||typeof Health.queryCategorySamples!=="function")return []
+      const records=await Health.queryCategorySamples("appleStandHour",{startDate,endDate})
+      const stood=typeof HealthCategoryValueAppleStandHour==="undefined"?0:HealthCategoryValueAppleStandHour.stood
+      const idle=typeof HealthCategoryValueAppleStandHour==="undefined"?1:HealthCategoryValueAppleStandHour.idle
+      return records.flatMap(r=>r.value===stood||r.value===idle?[{date:r.startDate,stood:r.value===stood}]:[])
+    },
     async summaries(start,end){
       if(typeof Health==="undefined"||!Health.isHealthDataAvailable||
          typeof Health.queryActivitySummaries!=="function"||typeof DateComponents==="undefined")return []
       const records=await Health.queryActivitySummaries({start:DateComponents.fromDate(start),end:DateComponents.fromDate(end)})
       const safe=(read:()=>number)=>{try{return normalize(read())}catch{return null}}
       return records.flatMap(r=>{
-        const date=r.dateComponents.date
-        if(!date)return []
+        const dc=r.dateComponents
+        // Prefer the civil components so timezone offsets cannot move data to yesterday.
+        const y=dc?.year,m=dc?.month,d=dc?.day
+        const local=typeof y==="number"&&typeof m==="number"&&typeof d==="number"?new Date(y,m-1,d):null
+        const date=local&&local.getFullYear()===y&&local.getMonth()+1===m&&local.getDate()===d?local:dc?.date
+        if(!(date instanceof Date)||!Number.isFinite(+date))return []
         const values:Values=[safe(()=>r.activeEnergyBurned(HealthUnit.kilocalorie())),
           safe(()=>r.appleExerciseTime(HealthUnit.minute())),safe(()=>r.appleStandHours(HealthUnit.count()))]
         return [{date,values}]

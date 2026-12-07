@@ -7,7 +7,7 @@ function run(host={}){
  const sdk={Canvas:'Canvas',ZStack:'ZStack',Rectangle:'Rectangle',Text:'Text',Link:'Link',
   Widget:{family:'systemSmall',displaySize:{width:160,height:160},present:(node,update)=>events.push({node,update}),reloadAll(){}},
   Script:{name:'Anéis de Passos',createRunSingleURLScheme:n=>'scripting://'+n,exit(){}},...host.sdk}
- const context={Date,Intl,console,Health:host.Health,HealthUnit:host.HealthUnit,DateComponents:host.DateComponents,Dialog:{alert:async()=>{}},
+ const context={Date,Intl,console,Health:host.Health,HealthUnit:host.HealthUnit,DateComponents:host.DateComponents,Dialog:host.Dialog??{alert:async()=>{}},
   createElement:(type,props,...children)=>({type,props,children})}
  function load(name){
   if(name==='scripting')return sdk
@@ -25,12 +25,12 @@ function run(host={}){
 (async()=>{
  const now=new Date(2026,10,22,18,42),queries=[]
  const samples={stepCount:['count',7542],appleExerciseTime:['min',8],activeEnergyBurned:['kcal',310]}
- const summary=(day,values)=>({dateComponents:{date:new Date(2026,10,day)},activeEnergyBurned:u=>(assert.equal(u,'kcal'),values[0]),
+ const summary=(day,values)=>({dateComponents:{year:2026,month:11,day,date:new Date(2026,10,day-1)},activeEnergyBurned:u=>(assert.equal(u,'kcal'),values[0]),
    appleExerciseTime:u=>(assert.equal(u,'min'),values[1]),appleStandHours:u=>(assert.equal(u,'count'),values[2])})
  const real=run({Health:{isHealthDataAvailable:true,queryStatistics:async(type,options)=>{
    queries.push({type,options});const [unit,value]=samples[type];return {sumQuantity(u){assert.equal(u,unit);return value}}
  },queryActivitySummaries:async({start,end})=>{
-   assert.equal(start.getDay(),1);assert.equal(end.getHours(),0)
+   assert.equal(start.getDay(),1);assert.equal(+end,+new Date(start.getFullYear(),start.getMonth(),22))
    const sameWeek=+start===+new Date(2026,10,16)
    return sameWeek?[summary(21,[150,2,3]),summary(22,[289,4,7]),summary(23,[500,20,8])]:[]
  }},HealthUnit:{count:()=> 'count',kilocalorie:()=> 'kcal',minute:()=> 'min'},DateComponents:{fromDate:d=>d}})
@@ -45,6 +45,14 @@ function run(host={}){
  const fallback=await model.assemble({stat:async type=>type==='stepCount'?0:type==='appleExerciseTime'?40:Promise.reject(Error('Permission')),summaries:async()=>{throw Error('Unavailable')}},new Date(2026,11,7,16))
  assert.equal(fallback.steps,0);assert.equal(String(fallback.today.values),',40,')
  assert(fallback.week[1].values.every(x=>x===null));assert(fallback.week[6].values.every(x=>x===null))
+ const loss=run({Health:{isHealthDataAvailable:true,queryStatistics:async(type)=>({sumQuantity:()=>({stepCount:4704,activeEnergyBurned:289,appleExerciseTime:4}[type])}),queryActivitySummaries:async()=>[],queryCategorySamples:async(type,{startDate,endDate})=>{
+   assert.equal(type,'appleStandHour');assert.equal(startDate.getDate(),16);assert.equal(+endDate,+now)
+   return [[21,15,1],[22,8,0],[22,8,0],[22,9,0],[22,10,1],[22,23,0],[22,11,7]].map(([d,h,value])=>({value,startDate:new Date(2026,10,d,h)}))
+ }},HealthUnit:{count:()=>1,kilocalorie:()=>1,minute:()=>1},DateComponents:{fromDate:d=>d}})
+ const recovered=await loss.load('activity.ts').readToday(now);assert.equal(recovered.steps,4704);assert.equal(String(recovered.today.values),'289,4,2');assert.equal(recovered.week[5].values[2],0);assert.equal(recovered.week[4].values[2],null)
+ let prompt=0,reads=0,alerts=[]
+ const ungranted=run({Health:{isHealthDataAvailable:true,queryStatistics:async()=>{reads++}},sdk:{Script:{requestAccess:async p=>{assert.equal(String(p),'health');prompt++;return []},exit(){}}},Dialog:{alert:async m=>alerts.push(m)}})
+ ungranted.load('index.tsx');await new Promise(resolve=>setImmediate(resolve));assert.equal(prompt,1);assert.equal(reads,0);assert.match(alerts[0].message,/liberou/)
  const zero=await model.assemble({stat:async()=>300,summaries:async()=>[{date:new Date(2026,10,22),values:[0,0,0]}]},now)
  assert.equal(String(zero.today.values),'0,0,0')
  const noHealth=run();assert((await noHealth.load('activity.ts').readToday(now)).today.values.every(x=>x===null))
@@ -69,7 +77,7 @@ function run(host={}){
       if(k==='font'){assert.equal(typeof v,'number','Scripting requires native numeric font size');t.font=v+'px sans-serif'}
       else t[k]=v;return true
     }})
-  view.drawCard(paint,w,h,v,w>200);assert.deepEqual(drawn,['flame.fill','figure.run','figure.stand'])
+  view.drawCard(paint,w,h,v,w>200);assert.deepEqual(drawn,['flame.fill','figure.run','figure.stand']);view.drawCard(paint,w,h,fallback,w>200)
   if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
  }
  console.log('PASS: weekly dates/history, 3 Fitness metrics, real zero, quantity fallback, privacy, midnight, and 4 Canvas sizes.')

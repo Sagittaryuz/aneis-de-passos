@@ -70,6 +70,8 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean){
   })
   label(ctx,(data.steps===null?"—":num.format(data.steps))+" passos",lx,wide?148*s:141*s,
     (wide?10.5:9)*s,"#C8CDD4","left",500,maxWidth)
+  if(data.today.values.some(v=>v===null))
+    label(ctx,"Toque para conferir Saúde",w/2,(wide?156:153)*s,6.4*s,"#B0B1B7","center",400,w*.86)
 }
 export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){
   const frame={width,height}
