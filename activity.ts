@@ -1,7 +1,7 @@
 export const metrics = [
-  {type:"sleepAnalysis",name:"Sono",unit:"",goal:480,from:"#8764F7",to:"#B89AFF",track:"#33274B",symbol:"moon.fill"},
-  {type:"stepCount",name:"Passos",unit:"",goal:10000,from:"#FFAE08",to:"#FFDE51",track:"#403710",symbol:"figure.walk"},
-  {type:"appleStandHour",name:"Em pé",unit:"h",goal:6,from:"#247CFC",to:"#58D0FA",track:"#12334A",symbol:"figure.stand"},
+  {type:"activeEnergyBurned",name:"Calorias",unit:"kcal",goal:800,from:"#FF3D39",to:"#FF9255",track:"#4D251A",symbol:"flame.fill"},
+  {type:"stepCount",name:"Passos",unit:"",goal:10000,from:"#21AD68",to:"#70EAA7",track:"#183B2C",symbol:"figure.walk"},
+  {type:"sleepAnalysis",name:"Sono",unit:"",goal:480,from:"#8764F7",to:"#CBA4FF",track:"#33274B",symbol:"moon.fill"},
 ] as const
 export const num = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0})
 export type Values = [number|null,number|null,number|null]
@@ -19,7 +19,7 @@ export function weekDates(now:Date){
 export function nextRefresh(now:Date,missing:boolean){return new Date(Math.min(+dayPlus(now,1),+now+(missing?15:20)*60000))}
 export function progress(value:number|null,goal:number){return value===null||goal<=0?0:Math.min(1,Math.max(0,value/goal))}
 const key=(d:Date)=>[d.getFullYear(),d.getMonth(),d.getDate()].join("/")
-type RingQuantity = "stepCount"
+type RingQuantity = "activeEnergyBurned"|"stepCount"
 type SleepSample = {startDate:Date,endDate:Date,state:"asleep"|"awake"}
 type Span = {start:number,end:number}
 const minute=60000
@@ -28,12 +28,12 @@ export function duration(minutes:number){
   return h+"h"+(m?String(m).padStart(2,"0"):"")
 }
 export function metricValue(i:number,n:number){
-  return i===0?duration(n):num.format(n)
+  return i===2?duration(n):num.format(n)+(i===0?" kcal":"")
 }
 export function pillValue(i:number,n:number|null){
   const m=metrics[i]
-  if(i===0)return (n===null?"\u2013":duration(n))+" / "+duration(m.goal)
-  if(i===2)return (n===null?"\u2013":num.format(n))+" / "+m.goal+" h"
+  if(i===2)return (n===null?"\u2013":duration(n))+" / "+duration(m.goal)
+  if(i===0)return (n===null?"\u2013":num.format(n))+" / "+m.goal+" kcal"
   return (n===null?"\u2013":num.format(n))+"/"+num.format(m.goal)
 }
 function union(spans:Span[]){
@@ -86,42 +86,34 @@ type Readers = {
   stat:(type:RingQuantity,start:Date,end:Date)=>Promise<unknown>
   summaries:(start:Date,end:Date)=>Promise<DailySummary[]>
   history?:(type:RingQuantity,dates:Date[],start:Date,end:Date)=>Promise<Map<string,number>>
-  standing?:(start:Date,end:Date)=>Promise<Array<{date:Date,stood:boolean}>>
   sleep?:(start:Date,end:Date)=>Promise<SleepSample[]>
 }
 export async function assemble(read:Readers,now:Date):Promise<Report>{
   const dates=weekDates(now),start=localStart(now)
   const stat=(type:Parameters<Readers["stat"]>[0])=>Promise.resolve().then(()=>read.stat(type,start,now)).then(normalize).catch(()=>null)
-  const [steps,summaries,standing,sleep]=await Promise.all([
-    stat("stepCount"),
+  const [steps,kcal,summaries,sleep]=await Promise.all([
+    stat("stepCount"),stat("activeEnergyBurned"),
     Promise.resolve().then(()=>read.summaries(dates[0],start)).catch(()=>[] as DailySummary[]),
-    Promise.resolve().then(()=>read.standing?.(dates[0],now)??[]).catch(()=>[]),
     Promise.resolve().then(()=>read.sleep?.(dayPlus(dates[0],-1),now)??[]).catch(()=>[])
   ])
   const mapped=new Map(summaries.filter(s=>s.date instanceof Date&&Number.isFinite(+s.date)&&s.date<=now).map(s=>[key(s.date),s.values.map(normalize) as Values]))
-  const hours=new Map<string,Set<number>>()
-  for(const sample of standing){
-    if(!(sample.date instanceof Date)||!Number.isFinite(+sample.date)||sample.date<dates[0]||sample.date>now)continue
-    const k=key(sample.date),set=hours.get(k)??new Set<number>()
-    if(sample.stood)set.add(Math.floor(+sample.date/3600000))
-    hours.set(k,set)
-  }
   const sleepMinutes=sleepByWakeDay(sleep,now)
   const week=dates.map(date=>{
     const values=mapped.get(key(date))??empty()
-    values[0]=date<=start?sleepMinutes.get(key(date))??null:null
-    values[2]=values[2]??hours.get(key(date))?.size??null
+    values[2]=date<=start?sleepMinutes.get(key(date))??null:null
     return {date,values}
   })
   const previous=week.filter(d=>d.date<start)
-  const missing=previous.filter(d=>d.values[1]===null)
-  if(read.history&&missing.length){
+  await Promise.all((["activeEnergyBurned","stepCount"] as const).map(async(type,i)=>{
+    const missing=previous.filter(d=>d.values[i]===null)
+    if(!read.history||!missing.length)return
     try{
-      const found=await read.history("stepCount",missing.map(d=>d.date),dates[0],start)
-      for(const d of missing)d.values[1]=normalize(found.get(key(d.date)))
+      const found=await read.history(type,missing.map(d=>d.date),dates[0],start)
+      for(const d of missing)d.values[i]=normalize(found.get(key(d.date)))
     }catch{/* No historical reading; leave the cell empty. */}
-  }
+  }))
   const today=week.find(d=>key(d.date)===key(now))!
+  today.values[0]=today.values[0]??kcal
   today.values[1]=steps
   return {now,week,today,steps}
 }
@@ -130,7 +122,7 @@ export function readToday(now=new Date()):Promise<Report>{
     async stat(type,startDate,endDate){
       if(typeof Health==="undefined"||!Health.isHealthDataAvailable)return null
       const raw=await Health.queryStatistics(type,{startDate,endDate,statisticsOptions:"cumulativeSum"})
-      const unit=HealthUnit.count()
+      const unit=type==="stepCount"?HealthUnit.count():HealthUnit.kilocalorie()
       return raw?.sumQuantity(unit)??null
     },
     async history(type,dates,startDate,endDate){
@@ -138,7 +130,7 @@ export function readToday(now=new Date()):Promise<Report>{
       if(typeof Health==="undefined"||!Health.isHealthDataAvailable||typeof Health.queryStatisticsCollection!=="function"||typeof DateComponents!=="function")return found
       const collection=await Health.queryStatisticsCollection(type,{startDate,endDate,anchorDate:startDate,
         intervalComponents:new DateComponents({day:1}),statisticsOptions:"cumulativeSum"})
-      const unit=HealthUnit.count()
+      const unit=type==="stepCount"?HealthUnit.count():HealthUnit.kilocalorie()
       for(const date of dates){
         // Use civil noon to reliably select the daily interval at DST boundaries.
         const noon=new Date(date.getFullYear(),date.getMonth(),date.getDate(),12)
@@ -157,13 +149,6 @@ export function readToday(now=new Date()):Promise<Report>{
         ?[{startDate:r.startDate,endDate:r.endDate,state:"asleep"}]
         :r.value===awake?[{startDate:r.startDate,endDate:r.endDate,state:"awake"}]:[])
     },
-    async standing(startDate,endDate){
-      if(typeof Health==="undefined"||!Health.isHealthDataAvailable||typeof Health.queryCategorySamples!=="function")return []
-      const records=await Health.queryCategorySamples("appleStandHour",{startDate,endDate})
-      const stood=typeof HealthCategoryValueAppleStandHour==="undefined"?0:HealthCategoryValueAppleStandHour.stood
-      const idle=typeof HealthCategoryValueAppleStandHour==="undefined"?1:HealthCategoryValueAppleStandHour.idle
-      return records.flatMap(r=>r.value===stood||r.value===idle?[{date:r.startDate,stood:r.value===stood}]:[])
-    },
     async summaries(start,end){
       if(typeof Health==="undefined"||!Health.isHealthDataAvailable||
          typeof Health.queryActivitySummaries!=="function"||typeof DateComponents==="undefined")return []
@@ -176,7 +161,7 @@ export function readToday(now=new Date()):Promise<Report>{
         const local=typeof y==="number"&&typeof m==="number"&&typeof d==="number"?new Date(y,m-1,d):null
         const date=local&&local.getFullYear()===y&&local.getMonth()+1===m&&local.getDate()===d?local:dc?.date
         if(!(date instanceof Date)||!Number.isFinite(+date))return []
-        const values:Values=[null,null,safe(()=>r.appleStandHours(HealthUnit.count()))]
+        const values:Values=[safe(()=>r.activeEnergyBurned(HealthUnit.kilocalorie())),null,null]
         return [{date,values}]
       })
     }

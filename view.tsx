@@ -87,7 +87,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,_wide:boolean){
 }
 export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){
   const frame={width,height},background=marketBackground()
-  const description=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":metricValue(i,data.today.values[i]!))+(i===2?" horas ativas":"")).join(", ")
+  const description=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":metricValue(i,data.today.values[i]!))).join(", ")
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
     <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide)}/>
