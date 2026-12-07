@@ -1,13 +1,13 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict')
 const ts=require('typescript')
 const directory=path.join(__dirname,'..')
-const files=Object.fromEntries(['activity.ts','view.tsx','widget.tsx','index.tsx'].map(n=>[n,fs.readFileSync(path.join(directory,n),'utf8')]))
+const files=Object.fromEntries(['activity.ts','view.tsx','widget.tsx','index.tsx','background.ts'].map(n=>[n,fs.readFileSync(path.join(directory,n),'utf8')]))
 function run(host={}){
  const events=[],modules={}
- const sdk={Canvas:'Canvas',ZStack:'ZStack',Rectangle:'Rectangle',Text:'Text',Link:'Link',
+ const sdk={Canvas:'Canvas',Image:'Image',ZStack:'ZStack',Rectangle:'Rectangle',Text:'Text',Link:'Link',
   Widget:{family:'systemSmall',displaySize:{width:160,height:160},present:(node,update)=>events.push({node,update}),reloadAll(){}},
   Script:{name:'Anéis de Passos',createRunSingleURLScheme:n=>'scripting://'+n,exit(){}},...host.sdk}
- const context={Date,Intl,console,Health:host.Health,HealthUnit:host.HealthUnit,DateComponents:host.DateComponents,Dialog:host.Dialog??{alert:async()=>{}},
+ const context={Date,Intl,console,UIImage:{fromBase64String(s){assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(s,'base64')).digest('hex'),'5d0fc7f05533af6534525cf8f86484028614a01587b717fa7d99836b9c00c094');return {type:'background'}}},Health:host.Health,HealthUnit:host.HealthUnit,DateComponents:host.DateComponents,Dialog:host.Dialog??{alert:async()=>{}},
   createElement:(type,props,...children)=>({type,props,children})}
  function load(name){
   if(name==='scripting')return sdk
@@ -23,31 +23,31 @@ function run(host={}){
  return {load,events}
 }
 (async()=>{
- const now=new Date(2026,10,22,18,42),queries=[]
+ const now=new Date(2026,10,21,18,42),queries=[]
  const samples={stepCount:['count',7542],appleExerciseTime:['min',8],activeEnergyBurned:['kcal',310]}
  const summary=(day,values)=>({dateComponents:{year:2026,month:11,day,date:new Date(2026,10,day-1)},activeEnergyBurned:u=>(assert.equal(u,'kcal'),values[0]),
    appleExerciseTime:u=>(assert.equal(u,'min'),values[1]),appleStandHours:u=>(assert.equal(u,'count'),values[2])})
  const real=run({Health:{isHealthDataAvailable:true,queryStatistics:async(type,options)=>{
    queries.push({type,options});const [unit,value]=samples[type];return {sumQuantity(u){assert.equal(u,unit);return value}}
  },queryActivitySummaries:async({start,end})=>{
-   assert.equal(start.getDay(),1);assert.equal(+end,+new Date(start.getFullYear(),start.getMonth(),22))
-   const sameWeek=+start===+new Date(2026,10,16)
-   return sameWeek?[summary(21,[150,2,3]),summary(22,[289,4,7]),summary(23,[500,20,8])]:[]
+   assert.equal(start.getDay(),0);assert.equal(+end,+new Date(start.getFullYear(),start.getMonth(),21))
+   const sameWeek=+start===+new Date(2026,10,15)
+   return sameWeek?[summary(20,[150,2,3]),summary(21,[289,4,7]),summary(22,[500,20,8])]:[]
  }},HealthUnit:{count:()=> 'count',kilocalorie:()=> 'kcal',minute:()=> 'min'},DateComponents:{fromDate:d=>d}})
  const model=real.load('activity.ts'),v=await model.readToday(now)
- assert.equal(v.week.length,7);assert.equal(v.week[0].date.getDate(),16);assert.equal(v.week[6].date.getDate(),22)
+ assert.equal(v.week.length,7);assert.equal(v.week[0].date.getDate(),15);assert.equal(v.week[6].date.getDate(),21)
  assert.equal(v.steps,7542);assert.equal(String(v.today.values),'289,4,7')
  assert.equal(String(v.week[5].values),'150,2,3');assert(v.week[1].values.every(x=>x===null))
  assert.equal(queries.length,3)
- for(const q of queries){assert.equal(+q.options.startDate,+new Date(2026,10,22));assert.equal(+q.options.endDate,+now);assert.equal(q.options.statisticsOptions,'cumulativeSum')}
+ for(const q of queries){assert.equal(+q.options.startDate,+new Date(2026,10,21));assert.equal(+q.options.endDate,+now);assert.equal(q.options.statisticsOptions,'cumulativeSum')}
  assert.equal(model.progress(7,6),1);assert.equal(model.progress(null,90),0)
  assert.equal(+model.nextRefresh(new Date(2026,11,7,23,55),false),+new Date(2026,11,8))
  const fallback=await model.assemble({stat:async type=>type==='stepCount'?0:type==='appleExerciseTime'?40:Promise.reject(Error('Permission')),summaries:async()=>{throw Error('Unavailable')}},new Date(2026,11,7,16))
  assert.equal(fallback.steps,0);assert.equal(String(fallback.today.values),',40,')
- assert(fallback.week[1].values.every(x=>x===null));assert(fallback.week[6].values.every(x=>x===null))
+ assert(fallback.week[0].values.every(x=>x===null));assert(fallback.week[6].values.every(x=>x===null))
  const loss=run({Health:{isHealthDataAvailable:true,queryStatistics:async(type)=>({sumQuantity:()=>({stepCount:4704,activeEnergyBurned:289,appleExerciseTime:4}[type])}),queryActivitySummaries:async()=>[],queryCategorySamples:async(type,{startDate,endDate})=>{
-   assert.equal(type,'appleStandHour');assert.equal(startDate.getDate(),16);assert.equal(+endDate,+now)
-   return [[21,15,1],[22,8,0],[22,8,0],[22,9,0],[22,10,1],[22,23,0],[22,11,7]].map(([d,h,value])=>({value,startDate:new Date(2026,10,d,h)}))
+   assert.equal(type,'appleStandHour');assert.equal(startDate.getDate(),15);assert.equal(+endDate,+now)
+   return [[20,15,1],[21,8,0],[21,8,0],[21,9,0],[21,10,1],[21,23,0],[21,11,7]].map(([d,h,value])=>({value,startDate:new Date(2026,10,d,h)}))
  }},HealthUnit:{count:()=>1,kilocalorie:()=>1,minute:()=>1},DateComponents:{fromDate:d=>d}})
  const recovered=await loss.load('activity.ts').readToday(now);assert.equal(recovered.steps,4704);assert.equal(String(recovered.today.values),'289,4,2');assert.equal(recovered.week[5].values[2],0);assert.equal(recovered.week[4].values[2],null)
  let prompt=0,reads=0,alerts=[]
@@ -59,23 +59,25 @@ function run(host={}){
    queryActivitySummaries:async()=>[summary(17,[250,null,1])],
    queryStatistics:async(type)=>({sumQuantity:()=>type==="stepCount"?100:33}),
    queryStatisticsCollection:async(type,opts)=>{
-     buckets.push(type);assert.equal(opts.intervalComponents.day,1);assert.equal(+opts.anchorDate,+new Date(2026,10,16));assert.equal(+opts.endDate,+new Date(2026,10,19));
+     buckets.push(type);assert.equal(opts.intervalComponents.day,1);assert.equal(+opts.anchorDate,+new Date(2026,10,15));assert.equal(+opts.endDate,+new Date(2026,10,19));
      return {statisticsFor(date){assert(date<opts.endDate);assert.equal(date.getHours(),12);return {sumQuantity(unit){
        assert.equal(unit,type==="appleExerciseTime"?"min":"kcal");
-       return date.getDate()===16?(unit==="kcal"?101:0):date.getDate()===17?4:null
+       return date.getDate()===15?(unit==="kcal"?101:0):date.getDate()===17?4:null
      }}}}
    }
  }})
  const history=await historical.load("activity.ts").readToday(new Date(2026,10,19,15))
- assert.equal(String(history.week[0].values),"101,0,");assert.equal(String(history.week[1].values),"250,4,1");
- assert(history.week[2].values.every(x=>x===null));assert(history.week[4].values.every(x=>x===null));
+ assert.equal(String(history.week[0].values),"101,0,");assert.equal(String(history.week[2].values),"250,4,1");
+ assert(history.week[1].values.every(x=>x===null));assert(history.week[5].values.every(x=>x===null));
  assert.equal(String(history.today.values),"33,33,");assert.equal(buckets.length,2);
- await historical.load("activity.ts").readToday(new Date(2026,10,16,15));assert.equal(buckets.length,2);
- const zero=await model.assemble({stat:async()=>300,summaries:async()=>[{date:new Date(2026,10,22),values:[0,0,0]}]},now)
+ await historical.load("activity.ts").readToday(new Date(2026,10,15,15));assert.equal(buckets.length,2);
+ const zero=await model.assemble({stat:async()=>300,summaries:async()=>[{date:new Date(2026,10,21),values:[0,0,0]}]},now)
  assert.equal(String(zero.today.values),'0,0,0')
  const noHealth=run();assert((await noHealth.load('activity.ts').readToday(now)).today.values.every(x=>x===null))
  real.load('widget.tsx');await new Promise(resolve=>setImmediate(resolve));assert.equal(real.events.length,1)
  assert.equal(real.events[0].update.policy,'after');assert(real.events[0].node.props.link.includes('Anéis'))
+ const painted=real.events[0].node.type(real.events[0].node.props);assert.equal(painted.props.widgetBackground,'#1E1E1E');assert.equal(painted.children[0].type,'Image');assert.equal(painted.children[1].props.opaque,false)
+ const crossing=model.weekDates(new Date(2026,0,1));assert.equal(crossing[0].getDay(),0);assert.equal(crossing[0].getFullYear(),2025);assert.equal(crossing[6].getDay(),6);
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
  for(const [w,h] of [[155,155],[171,171],[364,170],[364,379]]){
@@ -95,8 +97,11 @@ function run(host={}){
       if(k==='font'){assert.equal(typeof v,'number','Scripting requires native numeric font size');t.font=v+'px sans-serif'}
       else t[k]=v;return true
     }})
-  view.drawCard(paint,w,h,v,w>200);assert.deepEqual(drawn,['flame.fill','figure.run','figure.stand']);view.drawCard(paint,w,h,fallback,w>200)
+  ctx.fillStyle="#1E1E1E";ctx.fillRect(0,0,w,h);
+  const {Image}=require("@napi-rs/canvas");const bg=new Image();bg.src=Buffer.from(real.load("background.ts").assetsBackground,"base64");ctx.drawImage(bg,0,0,w,h);
+  view.drawCard(paint,w,h,v,w>200);assert.deepEqual(drawn,['flame.fill','figure.run','figure.stand'])
   if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
+  ctx.clearRect(0,0,w,h);view.drawCard(paint,w,h,fallback,w>200)
  }
  console.log('PASS: weekly dates/history, 3 Fitness metrics, real zero, quantity fallback, privacy, midnight, and 4 Canvas sizes.')
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -13,8 +13,8 @@ export const normalize=(n:unknown):number|null=>typeof n==="number"&&Number.isFi
 export function localStart(d:Date){return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
 function dayPlus(d:Date,n:number){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)}
 export function weekDates(now:Date){
-  const monday=dayPlus(localStart(now),-((now.getDay()+6)%7))
-  return Array.from({length:7},(_,i)=>dayPlus(monday,i))
+  const sunday=dayPlus(localStart(now),-now.getDay())
+  return Array.from({length:7},(_,i)=>dayPlus(sunday,i))
 }
 export function nextRefresh(now:Date,missing:boolean){return new Date(Math.min(+dayPlus(now,1),+now+(missing?15:20)*60000))}
 export function progress(value:number|null,goal:number){return value===null||goal<=0?0:Math.min(1,Math.max(0,value/goal))}

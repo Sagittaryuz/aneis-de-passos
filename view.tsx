@@ -1,6 +1,14 @@
-import {Canvas,ZStack,Link,Rectangle} from "scripting"
+import {Canvas,ZStack,Link,Rectangle,Image} from "scripting"
 import {metrics,num,progress,type Report,type Values} from "./activity"
 
+import {assetsBackground} from "./background"
+
+const backgroundColor="#1E1E1E"
+let backgroundImage:UIImage|null|undefined
+function marketBackground(){
+  if(backgroundImage===undefined){try{backgroundImage=UIImage.fromBase64String(assetsBackground)||null}catch{backgroundImage=null}}
+  return backgroundImage
+}
 const first=Math.PI*.75,sweep=Math.PI*1.5
 export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false){
   ctx.save();ctx.globalAlpha=dim?.44:1
@@ -24,7 +32,7 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
   })
   ctx.restore()
 }
-const weekLabels=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"]
+const weekLabels=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"]
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
 function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",_weight=400,maxWidth=Infinity){
@@ -44,7 +52,6 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
   return width*fit
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean){
-  ctx.fillStyle="#000000";ctx.fillRect(0,0,w,h)
   const s=h/160, left=w*(wide?.065:.105), usable=w-left*2, column=usable/7
   data.week.forEach((day,i)=>{
     const x=left+(i+.5)*column,active=day.date.getDate()===data.today.date.getDate()
@@ -74,10 +81,11 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean){
     label(ctx,"Toque para conferir Saúde",w/2,(wide?156:153)*s,6.4*s,"#B0B1B7","center",400,w*.86)
 }
 export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){
-  const frame={width,height}
+  const frame={width,height},background=marketBackground()
   const description=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":num.format(data.today.values[i]!))+" "+m.unit).join(", ")+", passos: "+(data.steps===null?"sem leitura":num.format(data.steps))
-  return <ZStack frame={frame} clipped widgetBackground="#000000" accessibilityLabel={description}>
-    <Canvas frame={frame} opaque draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide)}/>
+  return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
+    {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
+    <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide)}/>
     {link?<Link url={link} accessibilityLabel={description+". Abrir Anéis de Passos"} frame={frame}>
       <Rectangle fill="black" opacity={.001} frame={frame}/>
     </Link>:null}
