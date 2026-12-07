@@ -51,38 +51,45 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
   ctx.restore()
   return width*fit
 }
-export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean){
-  const s=h/160, left=w*(wide?.065:.105), usable=w-left*2, column=usable/7
+// Largest diameter that fits the actual 270-degree arc between header and pills.
+export function cardLayout(w:number,h:number){
+  const scale=Math.max(.45,Math.min(w,h)/160), pad=10*scale;
+  const pillH=23*scale,pillY=h-pad-pillH;
+  const ringTop=39*scale,ringBottom=pillY-5*scale;
+  const diameter=Math.max(0,Math.min((w-2*pad)/.974,(ringBottom-ringTop)/.85));
+  const cy=ringTop+(ringBottom-ringTop-diameter*.85)/2+diameter*.487;
+  return {scale,pad,pillH,pillY,diameter,cy};
+}
+export function drawCard(ctx:any,w:number,h:number,data:Report,_wide:boolean){
+  const {scale:s,pad,pillH,pillY,diameter,cy}=cardLayout(w,h);
+  const left=w*.11,column=(w-left*2)/7;
   data.week.forEach((day,i)=>{
-    const x=left+(i+.5)*column,active=day.date.getDate()===data.today.date.getDate()
-    const future=day.date>data.today.date
-    label(ctx,weekLabels[i],x,13*s,(wide?10:7.4)*s,"#A1A1A6","center",400,column*.84)
-    if(active){ctx.fillStyle="#FF8037";ctx.beginPath();ctx.arc(x,28*s,(wide?8.5:7.1)*s,0,Math.PI*2);ctx.fill()}
-    label(ctx,String(day.date.getDate()),x,28*s,(wide?12:10)*s,active?"#FFFFFF":future?"#696970":"#C8C8CD","center",active?600:400)
-    drawRings(ctx,day.values,x,44*s,Math.min(column*.67,(wide?18:14)*s),false,future)
-  })
-  const ring=Math.min(w*(wide?.36:.43),(wide?89:68)*s)
-  const cx=wide?w*.28:w*.28,cy=wide?109*s:102*s
-  drawRings(ctx,data.today.values,cx,cy,ring,true)
-  const lx=wide?w*.58:w*.535,maxWidth=w-lx-(wide?8:14)*s
+    const x=left+(i+.5)*column,active=+day.date===+data.today.date;
+    const future=day.date>data.today.date;
+    label(ctx,weekLabels[i],x,9*s,7.4*s,"#A1A1A6","center",400,column*.84);
+    if(active){ctx.fillStyle="#FF8037";ctx.beginPath();ctx.arc(x,21*s,6.2*s,0,Math.PI*2);ctx.fill()}
+    label(ctx,String(day.date.getDate()),x,21*s,9.3*s,active?"#FFFFFF":future?"#696970":"#C8C8CD","center",400,column*.90);
+    if(diameter>0)drawRings(ctx,day.values,x,33*s,Math.min(column*.65,12*s),false,future);
+  });
+  if(diameter>0)drawRings(ctx,data.today.values,w/2,cy,diameter,true);
+  const gap=4*s, pillW=(w-2*pad-2*gap)/3;
   metrics.forEach((m,i)=>{
-    const y=(wide?72:70)*s+i*(wide?25:23)*s
-    ctx.fillStyle=m.from;ctx.beginPath();ctx.arc(lx,y,2.2*s,0,Math.PI*2);ctx.fill()
-    label(ctx,m.name,lx+6.5*s,y,(wide?10.5:8)*s,"#A3A3AA","left",400,maxWidth-6.5*s)
-    const n=data.today.values[i],value=n===null?"—":num.format(n)
-    const font=(wide?20:14)*s,base=y+(wide?11.8:10)*s
-    const advance=label(ctx,value,lx,base,font,"#F1F1F3","left",500,maxWidth*.48)
-    label(ctx,"/"+num.format(m.goal)+" "+m.unit,lx+advance+1.5*s,base+(wide?1.8:1)*s,(wide?10.8:7.9)*s,
-      "#A0A0A7","left",400,maxWidth-advance-1.5*s)
-  })
-  label(ctx,(data.steps===null?"—":num.format(data.steps))+" passos",lx,wide?148*s:141*s,
-    (wide?10.5:9)*s,"#C8CDD4","left",500,maxWidth)
+    const x=pad+i*(pillW+gap),center=x+pillW/2,r=Math.min(pillW,pillH)/2;
+    ctx.fillStyle="#2B2B2E";ctx.beginPath();
+    ctx.arc(x+r,pillY+r,r,Math.PI/2,Math.PI*1.5);
+    ctx.arc(x+pillW-r,pillY+r,r,Math.PI*1.5,Math.PI*2.5);
+    ctx.closePath();ctx.fill();
+    label(ctx,m.name,center,pillY+7*s,6.8*s,m.to,"center",400,pillW-6*s);
+    const n=data.today.values[i],total=n===null?"—":num.format(n);
+    const units=m.unit?" "+m.unit:"";
+    label(ctx,total+"/"+num.format(m.goal)+units,center,pillY+15.6*s,8.2*s,"#F1F1F3","center",400,pillW-6*s);
+  });
   if(data.today.values.some(v=>v===null))
-    label(ctx,"Toque para conferir Saúde",w/2,(wide?156:153)*s,6.4*s,"#B0B1B7","center",400,w*.86)
+    label(ctx,"Toque para conferir Saúde",w/2,h-4.3*s,6*s,"#B0B1B7","center",400,w*.86);
 }
 export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){
   const frame={width,height},background=marketBackground()
-  const description=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":num.format(data.today.values[i]!))+" "+m.unit).join(", ")+", passos: "+(data.steps===null?"sem leitura":num.format(data.steps))
+  const description=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":num.format(data.today.values[i]!))+(m.unit?" "+m.unit:"")).join(", ")
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
     <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide)}/>

@@ -36,20 +36,20 @@ function run(host={}){
  }},HealthUnit:{count:()=> 'count',kilocalorie:()=> 'kcal',minute:()=> 'min'},DateComponents:{fromDate:d=>d}})
  const model=real.load('activity.ts'),v=await model.readToday(now)
  assert.equal(v.week.length,7);assert.equal(v.week[0].date.getDate(),15);assert.equal(v.week[6].date.getDate(),21)
- assert.equal(v.steps,7542);assert.equal(String(v.today.values),'289,4,7')
- assert.equal(String(v.week[5].values),'150,2,3');assert(v.week[1].values.every(x=>x===null))
- assert.equal(queries.length,3)
+ assert.equal(v.steps,7542);assert.equal(String(v.today.values),'289,7542,7')
+ assert.equal(String(v.week[5].values),'150,,3');assert(v.week[1].values.every(x=>x===null))
+ assert.equal(queries.length,2)
  for(const q of queries){assert.equal(+q.options.startDate,+new Date(2026,10,21));assert.equal(+q.options.endDate,+now);assert.equal(q.options.statisticsOptions,'cumulativeSum')}
  assert.equal(model.progress(7,6),1);assert.equal(model.progress(null,90),0)
  assert.equal(+model.nextRefresh(new Date(2026,11,7,23,55),false),+new Date(2026,11,8))
  const fallback=await model.assemble({stat:async type=>type==='stepCount'?0:type==='appleExerciseTime'?40:Promise.reject(Error('Permission')),summaries:async()=>{throw Error('Unavailable')}},new Date(2026,11,7,16))
- assert.equal(fallback.steps,0);assert.equal(String(fallback.today.values),',40,')
+ assert.equal(fallback.steps,0);assert.equal(String(fallback.today.values),',0,')
  assert(fallback.week[0].values.every(x=>x===null));assert(fallback.week[6].values.every(x=>x===null))
- const loss=run({Health:{isHealthDataAvailable:true,queryStatistics:async(type)=>({sumQuantity:()=>({stepCount:4704,activeEnergyBurned:289,appleExerciseTime:4}[type])}),queryActivitySummaries:async()=>[],queryCategorySamples:async(type,{startDate,endDate})=>{
+ const loss=run({Health:{isHealthDataAvailable:true,queryStatistics:async(type)=>({sumQuantity:()=>({stepCount:4704,activeEnergyBurned:289}[type])}),queryActivitySummaries:async()=>[],queryCategorySamples:async(type,{startDate,endDate})=>{
    assert.equal(type,'appleStandHour');assert.equal(startDate.getDate(),15);assert.equal(+endDate,+now)
    return [[20,15,1],[21,8,0],[21,8,0],[21,9,0],[21,10,1],[21,23,0],[21,11,7]].map(([d,h,value])=>({value,startDate:new Date(2026,10,d,h)}))
  }},HealthUnit:{count:()=>1,kilocalorie:()=>1,minute:()=>1},DateComponents:{fromDate:d=>d}})
- const recovered=await loss.load('activity.ts').readToday(now);assert.equal(recovered.steps,4704);assert.equal(String(recovered.today.values),'289,4,2');assert.equal(recovered.week[5].values[2],0);assert.equal(recovered.week[4].values[2],null)
+ const recovered=await loss.load('activity.ts').readToday(now);assert.equal(recovered.steps,4704);assert.equal(String(recovered.today.values),'289,4704,2');assert.equal(recovered.week[5].values[2],0);assert.equal(recovered.week[4].values[2],null)
  let prompt=0,reads=0,alerts=[]
  const ungranted=run({Health:{isHealthDataAvailable:true,queryStatistics:async()=>{reads++}},sdk:{Script:{requestAccess:async p=>{assert.equal(String(p),'health');prompt++;return []},exit(){}}},Dialog:{alert:async m=>alerts.push(m)}})
  ungranted.load('index.tsx');await new Promise(resolve=>setImmediate(resolve));assert.equal(prompt,1);assert.equal(reads,0);assert.match(alerts[0].message,/liberou/)
@@ -61,7 +61,7 @@ function run(host={}){
    queryStatisticsCollection:async(type,opts)=>{
      buckets.push(type);assert.equal(opts.intervalComponents.day,1);assert.equal(+opts.anchorDate,+new Date(2026,10,15));assert.equal(+opts.endDate,+new Date(2026,10,19));
      return {statisticsFor(date){assert(date<opts.endDate);assert.equal(date.getHours(),12);return {sumQuantity(unit){
-       assert.equal(unit,type==="appleExerciseTime"?"min":"kcal");
+       assert.equal(unit,type==="stepCount"?"count":"kcal");
        return date.getDate()===15?(unit==="kcal"?101:0):date.getDate()===17?4:null
      }}}}
    }
@@ -69,9 +69,9 @@ function run(host={}){
  const history=await historical.load("activity.ts").readToday(new Date(2026,10,19,15))
  assert.equal(String(history.week[0].values),"101,0,");assert.equal(String(history.week[2].values),"250,4,1");
  assert(history.week[1].values.every(x=>x===null));assert(history.week[5].values.every(x=>x===null));
- assert.equal(String(history.today.values),"33,33,");assert.equal(buckets.length,2);
+ assert.equal(String(history.today.values),"33,100,");assert.equal(buckets.length,2);
  await historical.load("activity.ts").readToday(new Date(2026,10,15,15));assert.equal(buckets.length,2);
- const zero=await model.assemble({stat:async()=>300,summaries:async()=>[{date:new Date(2026,10,21),values:[0,0,0]}]},now)
+ const zero=await model.assemble({stat:async()=>0,summaries:async()=>[{date:new Date(2026,10,21),values:[0,0,0]}]},now)
  assert.equal(String(zero.today.values),'0,0,0')
  const noHealth=run();assert((await noHealth.load('activity.ts').readToday(now)).today.values.every(x=>x===null))
  real.load('widget.tsx');await new Promise(resolve=>setImmediate(resolve));assert.equal(real.events.length,1)
@@ -99,7 +99,12 @@ function run(host={}){
     }})
   ctx.fillStyle="#1E1E1E";ctx.fillRect(0,0,w,h);
   const {Image}=require("@napi-rs/canvas");const bg=new Image();bg.src=Buffer.from(real.load("background.ts").assetsBackground,"base64");ctx.drawImage(bg,0,0,w,h);
-  view.drawCard(paint,w,h,v,w>200);assert.deepEqual(drawn,['flame.fill','figure.run','figure.stand'])
+  const geometry=view.cardLayout(w,h);assert(geometry.diameter>Math.min(w*.43,68*h/160));
+  assert(geometry.cy-geometry.diameter*.487>=39*geometry.scale-1e-7);
+  assert(geometry.cy+geometry.diameter*.363<=geometry.pillY-5*geometry.scale+1e-7);
+  const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
+  view.drawCard(record,w,h,v,w>200);
+  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["289/800 kcal","7.542/10.000","7/6 h"]);assert.deepEqual(drawn,['flame.fill','figure.walk','figure.stand'])
   if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
   ctx.clearRect(0,0,w,h);view.drawCard(paint,w,h,fallback,w>200)
  }
