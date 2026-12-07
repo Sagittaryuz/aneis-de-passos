@@ -1,4 +1,4 @@
-import {Canvas,ZStack,Link,Rectangle,Image} from "scripting"
+import {Canvas,ZStack,Link,Rectangle,Image,Text} from "scripting"
 import {metrics,metricValue,pillValue,progress,type Report,type Values} from "./activity"
 
 import {assetsBackground} from "./background"
@@ -52,14 +52,17 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
 // Largest diameter that fits the actual 270-degree arc between header and pills.
 export function cardLayout(w:number,h:number){
   const scale=Math.max(.45,Math.min(w,h)/160), pad=10*scale;
-  const pillH=23*scale,pillY=h-pad-pillH;
+  const legendH=23*scale,pillH=11.5*scale,pillY=h-pad-legendH;
   const ringTop=39*scale,ringBottom=pillY-5*scale;
   const diameter=Math.max(0,Math.min((w-2*pad)/.974,(ringBottom-ringTop)/.85));
   const cy=ringTop+(ringBottom-ringTop-diameter*.85)/2+diameter*.487;
-  return {scale,pad,pillH,pillY,diameter,cy};
+  const gap=4*scale,columnWidth=(w-2*pad-2*gap)/3;
+  const pillW=Math.min(columnWidth-2*scale,44*scale);
+  const centers=metrics.map((_,i)=>pad+columnWidth/2+i*(columnWidth+gap));
+  return {scale,pad,pillH,pillY,pillW,columnWidth,centers,diameter,cy};
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,_wide:boolean){
-  const {scale:s,pad,pillH,pillY,diameter,cy}=cardLayout(w,h);
+  const {scale:s,pillH,pillY,pillW,columnWidth,centers,diameter,cy}=cardLayout(w,h);
   const left=w*.11,column=(w-left*2)/7;
   data.week.forEach((day,i)=>{
     const x=left+(i+.5)*column,active=+day.date===+data.today.date;
@@ -70,25 +73,27 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,_wide:boolean){
     if(diameter>0)drawRings(ctx,day.values,x,33*s,Math.min(column*.65,12*s),false,future);
   });
   if(diameter>0)drawRings(ctx,data.today.values,w/2,cy,diameter,true);
-  const gap=4*s, pillW=(w-2*pad-2*gap)/3;
   metrics.forEach((m,i)=>{
-    const x=pad+i*(pillW+gap),center=x+pillW/2,r=Math.min(pillW,pillH)/2;
-    ctx.fillStyle="#2B2B2E";ctx.beginPath();
+    const center=centers[i],x=center-pillW/2,r=Math.min(pillW,pillH)/2;
+    ctx.fillStyle=m.color;ctx.beginPath();
     ctx.arc(x+r,pillY+r,r,Math.PI/2,Math.PI*1.5);
     ctx.arc(x+pillW-r,pillY+r,r,Math.PI*1.5,Math.PI*2.5);
     ctx.closePath();ctx.fill();
-    label(ctx,m.name,center,pillY+7*s,6.8*s,m.color,"center",400,pillW-6*s);
-    label(ctx,pillValue(m,data.today.values[m.slot]),center,pillY+15.6*s,8.2*s,"#F1F1F3","center",400,pillW-6*s);
+    label(ctx,pillValue(m,data.today.values[m.slot]),center,pillY+18.4*s,8.2*s,m.color,"center",400,columnWidth-4*s);
   });
   if(data.today.values.some(v=>v===null))
     label(ctx,"Toque para conferir Saúde",w/2,h-4.3*s,6*s,"#B0B1B7","center",400,w*.86);
 }
 export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){
   const frame={width,height},background=marketBackground()
+  const {scale,pillH,pillW,pillY,centers}=cardLayout(width,height)
   const description=metrics.map(m=>m.name+": "+(data.today.values[m.slot]===null?"sem leitura":metricValue(m,data.today.values[m.slot]!))).join(", ")
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
     <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide)}/>
+    {metrics.map((m,i)=><Text key={m.type} font={7.2*scale} fontWeight="bold" foregroundStyle="#000000"
+      lineLimit={1} minScaleFactor={.75} frame={{width:pillW-4*scale,height:pillH}}
+      position={{x:centers[i],y:pillY+pillH/2}}>{m.name.toUpperCase()}</Text>)}
     {link?<Link url={link} accessibilityLabel={description+". Abrir Anéis de Passos"} frame={frame}>
       <Rectangle fill="black" opacity={.001} frame={frame}/>
     </Link>:null}

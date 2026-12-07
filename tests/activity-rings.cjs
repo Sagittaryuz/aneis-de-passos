@@ -119,9 +119,10 @@ function run(host={}){
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
  for(const [w,h] of [[155,155],[171,171],[364,170],[364,379]]){
-  const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[]
+  const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[],valueColors=[]
   const paint=new Proxy(ctx,{get(t,k){if(k==='drawImage')return (m,x,y,width,height)=>{assert(x>=0&&x+width<=w&&y>=0&&y+height<=h);drawn.push(m.systemName)};
     if(k==='fillText')return (value,x,y)=>{
+      if(value.includes("/"))valueColors.push(t.fillStyle);
       const a=t.getTransform(),xx=a.a*x+a.e,yy=a.d*y+a.f,ink=t.measureText(value),width=ink.width*a.a
       const left=t.textAlign==='center'?xx-width/2:xx
       assert(left>=-.05&&left+width<=w+.05,`text ${value} crops at ${w}x${h}`)
@@ -143,6 +144,22 @@ function run(host={}){
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
   assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7h30 / 8h","7.542/10.000","\u2248400 / 800 kcal"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])
+  assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#F7114E","#A4FC00","#38E7E4"])
+  const overlays=view.ActivityView({data:v,width:w,height:h}).children[2]
+  assert.deepEqual(Array.from(overlays,o=>o.children[0]),["SONO","PASSOS","CALORIAS"])
+  for(const [i,o] of overlays.entries()){
+    assert.equal(o.props.fontWeight,"bold");assert.equal(o.props.foregroundStyle,"#000000")
+    const {x,y}=o.props.position
+    assert.equal(x,geometry.centers[i]);assert.equal(y,geometry.pillY+geometry.pillH/2)
+    assert.equal(o.props.frame.height,geometry.pillH)
+    const pixel=Array.from(ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data)
+    const hex="#"+pixel.slice(0,3).map(x=>x.toString(16).padStart(2,"0")).join("").toUpperCase()
+    assert.equal(hex,model.metrics[i].color)
+    ctx.font="bold "+o.props.font+"px sans-serif";ctx.fillStyle="#000000"
+    ctx.textAlign="center";ctx.textBaseline="middle"
+    assert(ctx.measureText(o.children[0]).width<=o.props.frame.width)
+    ctx.fillText(o.children[0],x,y)
+  }
   if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
   ctx.clearRect(0,0,w,h);view.drawCard(paint,w,h,fallback,w>200)
  }
