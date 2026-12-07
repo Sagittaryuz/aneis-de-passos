@@ -1,5 +1,5 @@
 import {Script,Widget} from "scripting"
-import {metrics,num,readToday} from "./activity"
+import {metrics,metricValue,readToday} from "./activity"
 async function main(){
   try{
     if(typeof Script.requestAccess==="function"){
@@ -11,9 +11,9 @@ async function main(){
     }
     const data=await readToday()
     if(data.steps!==null||data.today.values.some(n=>n!==null))Widget.reloadAll()
-    const rows=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":num.format(data.today.values[i]!)+(m.unit?" "+m.unit:"")))
+    const rows=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":metricValue(i,data.today.values[i]!)+(i===2?" horas ativas":"")))
     await Dialog.alert({title:"Anéis de Passos",message:rows.join("\n")+
-      (data.today.values.some(v=>v===null)?"\n\nSem leitura não significa zero. Se o iOS não pedir acesso, confira em Saúde → perfil → Apps e Serviços → Scripting: Resumo de Atividade, Energia Ativa, Passos e Horas em Pé. Os nomes podem variar conforme a versão do iOS.":"")})
+      (data.today.values.some(v=>v===null)?"\n\nSem leitura não significa zero. Se o iOS não pedir acesso, confira em Saúde → perfil → Apps e Serviços → Scripting: Sono, Passos, Horas em Pé e Resumo de Atividade. Os nomes podem variar conforme a versão do iOS.":"")})
   }finally{Script.exit()}
 }
 main()

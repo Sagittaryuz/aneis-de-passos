@@ -1,5 +1,5 @@
 import {Canvas,ZStack,Link,Rectangle,Image} from "scripting"
-import {metrics,num,progress,type Report,type Values} from "./activity"
+import {metrics,metricValue,pillValue,progress,type Report,type Values} from "./activity"
 
 import {assetsBackground} from "./background"
 
@@ -80,16 +80,14 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,_wide:boolean){
     ctx.arc(x+pillW-r,pillY+r,r,Math.PI*1.5,Math.PI*2.5);
     ctx.closePath();ctx.fill();
     label(ctx,m.name,center,pillY+7*s,6.8*s,m.to,"center",400,pillW-6*s);
-    const n=data.today.values[i],total=n===null?"—":num.format(n);
-    const units=m.unit?" "+m.unit:"";
-    label(ctx,total+"/"+num.format(m.goal)+units,center,pillY+15.6*s,8.2*s,"#F1F1F3","center",400,pillW-6*s);
+    label(ctx,pillValue(i,data.today.values[i]),center,pillY+15.6*s,8.2*s,"#F1F1F3","center",400,pillW-6*s);
   });
   if(data.today.values.some(v=>v===null))
     label(ctx,"Toque para conferir Saúde",w/2,h-4.3*s,6*s,"#B0B1B7","center",400,w*.86);
 }
 export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){
   const frame={width,height},background=marketBackground()
-  const description=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":num.format(data.today.values[i]!))+(m.unit?" "+m.unit:"")).join(", ")
+  const description=metrics.map((m,i)=>m.name+": "+(data.today.values[i]===null?"sem leitura":metricValue(i,data.today.values[i]!))+(i===2?" horas ativas":"")).join(", ")
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
     <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide)}/>

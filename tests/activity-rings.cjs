@@ -24,11 +24,30 @@ function run(host={}){
 }
 (async()=>{
  const now=new Date(2026,10,21,18,42),queries=[]
- const samples={stepCount:['count',7542],appleExerciseTime:['min',8],activeEnergyBurned:['kcal',310]}
+ const samples={stepCount:['count',7542]}
+ const at=(d,h,m=0)=>new Date(2026,10,d,h,m)
+ const segment=(value,startDate,endDate)=>({value,startDate,endDate})
+ const nights=[
+   segment(3,at(19,23),at(20,6)), // 7 h on Friday
+   segment(0,at(20,21),at(21,8)), // time in bed does not count
+   segment(3,at(20,23),at(21,3)),
+   segment(4,at(21,3),at(21,5)),
+   segment(5,at(21,5,15),at(21,6,45)),
+   segment(1,at(20,23),at(21,6,45)), // overlapping source is not double-counted
+   segment(2,at(21,5),at(21,5,15)), // wake gap, not counted even with generic overlap
+   segment(3,at(21,13),at(21,13,30)), // nap does not replace longest session
+   segment(4,at(21,19),at(21,22)), // future
+   segment(5,at(21,10),at(21,9)), // invalid range
+ ]
  const summary=(day,values)=>({dateComponents:{year:2026,month:11,day,date:new Date(2026,10,day-1)},activeEnergyBurned:u=>(assert.equal(u,'kcal'),values[0]),
    appleExerciseTime:u=>(assert.equal(u,'min'),values[1]),appleStandHours:u=>(assert.equal(u,'count'),values[2])})
  const real=run({Health:{isHealthDataAvailable:true,queryStatistics:async(type,options)=>{
    queries.push({type,options});const [unit,value]=samples[type];return {sumQuantity(u){assert.equal(u,unit);return value}}
+ },queryCategorySamples:async(type,{startDate,endDate})=>{
+   if(type==='appleStandHour')return []
+   assert.equal(type,'sleepAnalysis')
+   if(+endDate===+now)assert.equal(+startDate,+new Date(2026,10,14))
+   return nights
  },queryActivitySummaries:async({start,end})=>{
    assert.equal(start.getDay(),0);assert.equal(+end,+new Date(start.getFullYear(),start.getMonth(),21))
    const sameWeek=+start===+new Date(2026,10,15)
@@ -36,9 +55,9 @@ function run(host={}){
  }},HealthUnit:{count:()=> 'count',kilocalorie:()=> 'kcal',minute:()=> 'min'},DateComponents:{fromDate:d=>d}})
  const model=real.load('activity.ts'),v=await model.readToday(now)
  assert.equal(v.week.length,7);assert.equal(v.week[0].date.getDate(),15);assert.equal(v.week[6].date.getDate(),21)
- assert.equal(v.steps,7542);assert.equal(String(v.today.values),'289,7542,7')
- assert.equal(String(v.week[5].values),'150,,3');assert(v.week[1].values.every(x=>x===null))
- assert.equal(queries.length,2)
+ assert.equal(v.steps,7542);assert.equal(String(v.today.values),'450,7542,7')
+ assert.equal(String(v.week[5].values),'420,,3');assert(v.week[1].values.every(x=>x===null))
+ assert.equal(queries.length,1)
  for(const q of queries){assert.equal(+q.options.startDate,+new Date(2026,10,21));assert.equal(+q.options.endDate,+now);assert.equal(q.options.statisticsOptions,'cumulativeSum')}
  assert.equal(model.progress(7,6),1);assert.equal(model.progress(null,90),0)
  assert.equal(+model.nextRefresh(new Date(2026,11,7,23,55),false),+new Date(2026,11,8))
@@ -46,10 +65,10 @@ function run(host={}){
  assert.equal(fallback.steps,0);assert.equal(String(fallback.today.values),',0,')
  assert(fallback.week[0].values.every(x=>x===null));assert(fallback.week[6].values.every(x=>x===null))
  const loss=run({Health:{isHealthDataAvailable:true,queryStatistics:async(type)=>({sumQuantity:()=>({stepCount:4704,activeEnergyBurned:289}[type])}),queryActivitySummaries:async()=>[],queryCategorySamples:async(type,{startDate,endDate})=>{
-   assert.equal(type,'appleStandHour');assert.equal(startDate.getDate(),15);assert.equal(+endDate,+now)
+   if(type==='sleepAnalysis')throw Error('Sleep not authorized');assert.equal(type,'appleStandHour');assert.equal(startDate.getDate(),15);assert.equal(+endDate,+now)
    return [[20,15,1],[21,8,0],[21,8,0],[21,9,0],[21,10,1],[21,23,0],[21,11,7]].map(([d,h,value])=>({value,startDate:new Date(2026,10,d,h)}))
  }},HealthUnit:{count:()=>1,kilocalorie:()=>1,minute:()=>1},DateComponents:{fromDate:d=>d}})
- const recovered=await loss.load('activity.ts').readToday(now);assert.equal(recovered.steps,4704);assert.equal(String(recovered.today.values),'289,4704,2');assert.equal(recovered.week[5].values[2],0);assert.equal(recovered.week[4].values[2],null)
+ const recovered=await loss.load('activity.ts').readToday(now);assert.equal(recovered.steps,4704);assert.equal(String(recovered.today.values),',4704,2');assert.equal(recovered.week[5].values[2],0);assert.equal(recovered.week[4].values[2],null)
  let prompt=0,reads=0,alerts=[]
  const ungranted=run({Health:{isHealthDataAvailable:true,queryStatistics:async()=>{reads++}},sdk:{Script:{requestAccess:async p=>{assert.equal(String(p),'health');prompt++;return []},exit(){}}},Dialog:{alert:async m=>alerts.push(m)}})
  ungranted.load('index.tsx');await new Promise(resolve=>setImmediate(resolve));assert.equal(prompt,1);assert.equal(reads,0);assert.match(alerts[0].message,/liberou/)
@@ -67,12 +86,22 @@ function run(host={}){
    }
  }})
  const history=await historical.load("activity.ts").readToday(new Date(2026,10,19,15))
- assert.equal(String(history.week[0].values),"101,0,");assert.equal(String(history.week[2].values),"250,4,1");
+ assert.equal(String(history.week[0].values),",0,");assert.equal(String(history.week[2].values),",4,1");
  assert(history.week[1].values.every(x=>x===null));assert(history.week[5].values.every(x=>x===null));
- assert.equal(String(history.today.values),"33,100,");assert.equal(buckets.length,2);
- await historical.load("activity.ts").readToday(new Date(2026,10,15,15));assert.equal(buckets.length,2);
+ assert.equal(String(history.today.values),",100,");assert.equal(buckets.length,1);
+ await historical.load("activity.ts").readToday(new Date(2026,10,15,15));assert.equal(buckets.length,1);
+ const sunday=await model.assemble({stat:async()=>10,summaries:async()=>[],sleep:async(start,end)=>{
+   assert.equal(+start,+at(21,0));assert.equal(+end,+at(22,10))
+   return [{startDate:at(21,22),endDate:at(22,6),state:'asleep'}]
+ }},at(22,10))
+ assert.equal(sunday.week[0].values[0],480)
+ assert.equal(sunday.week[1].values[0],null)
+ const onlyAwake=model.sleepByWakeDay([{startDate:at(21,4),endDate:at(21,5),state:'awake'}],now)
+ assert.equal(onlyAwake.size,0)
+ assert.equal(model.duration(479.6),'8h');assert.equal(model.duration(432),'7h12')
+ assert.equal(model.pillValue(0,null),'\u2013 / 8h')
  const zero=await model.assemble({stat:async()=>0,summaries:async()=>[{date:new Date(2026,10,21),values:[0,0,0]}]},now)
- assert.equal(String(zero.today.values),'0,0,0')
+ assert.equal(String(zero.today.values),',0,0')
  const noHealth=run();assert((await noHealth.load('activity.ts').readToday(now)).today.values.every(x=>x===null))
  real.load('widget.tsx');await new Promise(resolve=>setImmediate(resolve));assert.equal(real.events.length,1)
  assert.equal(real.events[0].update.policy,'after');assert(real.events[0].node.props.link.includes('Anéis'))
@@ -104,9 +133,9 @@ function run(host={}){
   assert(geometry.cy+geometry.diameter*.363<=geometry.pillY-5*geometry.scale+1e-7);
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
-  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["289/800 kcal","7.542/10.000","7/6 h"]);assert.deepEqual(drawn,['flame.fill','figure.walk','figure.stand'])
+  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7h30 / 8h","7.542/10.000","7 / 6 h"]);assert.deepEqual(drawn,['moon.fill','figure.walk','figure.stand'])
   if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
   ctx.clearRect(0,0,w,h);view.drawCard(paint,w,h,fallback,w>200)
  }
- console.log('PASS: weekly dates/history, 3 Fitness metrics, real zero, quantity fallback, privacy, midnight, and 4 Canvas sizes.')
+ console.log('PASS: weekly dates/history, sleep wake date, duplicate stages, awake exclusions, 3 metrics, real zero, privacy, midnight, and 4 Canvas sizes.')
 })().catch(e=>{console.error(e);process.exitCode=1})
