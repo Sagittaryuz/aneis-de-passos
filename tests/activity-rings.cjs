@@ -122,11 +122,12 @@ function run(host={}){
   const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[],valueColors=[]
   const paint=new Proxy(ctx,{get(t,k){if(k==='drawImage')return (m,x,y,width,height)=>{assert(x>=0&&x+width<=w&&y>=0&&y+height<=h);drawn.push(m.systemName)};
     if(k==='fillText')return (value,x,y)=>{
+      assert.equal(value,value.toLocaleUpperCase("pt-BR"));
       if(value.includes("/"))valueColors.push(t.fillStyle);
       const a=t.getTransform(),xx=a.a*x+a.e,yy=a.d*y+a.f,ink=t.measureText(value),width=ink.width*a.a
       const left=t.textAlign==='center'?xx-width/2:xx
       assert(left>=-.05&&left+width<=w+.05,`text ${value} crops at ${w}x${h}`)
-      if(['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].includes(value)){
+      if(['SEG','TER','QUA','QUI','SEX','SÁB','DOM'].includes(value)){
         assert(width<=w*.79/7+.1||w>200,`weekday columns overlap: ${value}`)
       }
       assert(yy>=0&&yy<=h,`text ${value} outside height`)
@@ -150,7 +151,7 @@ function run(host={}){
   assert(geometry.cy+geometry.diameter*.363<=geometry.pillY-5*geometry.scale+1e-7);
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
-  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7h30 / 8h","7.542/10.000","400 / 800 kcal"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])
+  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7H30 / 8H","7.542/10.000","400 / 800 KCAL"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])
   assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#F7114E","#A4FC00","#38E7E4"])
   const overlays=view.ActivityView({data:v,width:w,height:h}).children[2]
   assert.deepEqual(Array.from(overlays,o=>o.children[0]),["SONO","PASSOS","CALORIAS"])

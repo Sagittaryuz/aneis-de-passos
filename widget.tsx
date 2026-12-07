@@ -4,7 +4,7 @@ import {ActivityView} from "./view"
 async function main(){
   const family=String(Widget.family)
   if(!["systemSmall","systemMedium","systemLarge","systemExtraLarge"].includes(family)){
-    Widget.present(<Text widgetBackground="#000000" foregroundStyle="white">Use um widget da tela inicial.</Text>)
+    Widget.present(<Text widgetBackground="#000000" foregroundStyle="white">USE UM WIDGET DA TELA INICIAL.</Text>)
     return
   }
   const now=new Date(),data=await readToday(now),{width,height}=Widget.displaySize

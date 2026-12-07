@@ -34,6 +34,7 @@ const weekLabels=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"]
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
 function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",_weight=400,maxWidth=Infinity){
+  t=t.toLocaleUpperCase("pt-BR")
   ctx.save()
   ctx.font=size
   ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle"
