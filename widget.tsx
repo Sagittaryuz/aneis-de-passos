@@ -1,16 +1,15 @@
 import {Widget,Text,Script} from "scripting"
 import {nextRefresh,readToday} from "./activity"
 import {ActivityView} from "./view"
-
 async function main(){
   const family=String(Widget.family)
-  if(!["systemSmall","systemMedium"].includes(family)){
-    Widget.present(<Text widgetBackground="#161719" foregroundStyle="white">Use o widget pequeno ou médio.</Text>)
+  if(!["systemSmall","systemMedium","systemLarge","systemExtraLarge"].includes(family)){
+    Widget.present(<Text widgetBackground="#000000" foregroundStyle="white">Use um widget da tela inicial.</Text>)
     return
   }
-  const now=new Date(), rows=await readToday(now)
+  const now=new Date(),data=await readToday(now),{width,height}=Widget.displaySize
   const link=Script.createRunSingleURLScheme(Script.name)
-  Widget.present(<ActivityView rows={rows} wide={family==="systemMedium"} link={link}/>,
-    {policy:"after",date:nextRefresh(now,rows.some(row=>row.value===null))})
+  Widget.present(<ActivityView data={data} width={width} height={height} wide={family!=="systemSmall"} link={link}/>,
+    {policy:"after",date:nextRefresh(now,data.steps===null||data.today.values.some(n=>n===null))})
 }
 main()

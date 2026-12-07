@@ -1,7 +1,7 @@
 {
   "name": "Anéis de Passos",
   "icon": "figure.walk",
-  "color": "#2B3035",
-  "version": "1.0.0",
-  "description": "Passos, calorias ativas e minutos de exercício do app Saúde, sem enviar os dados."
+  "color": "#171717",
+  "version": "1.1.0",
+  "description": "Resumo semanal do Fitness com calorias ativas, exercício, horas em pé e passos do dia."
 }
