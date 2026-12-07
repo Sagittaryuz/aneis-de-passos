@@ -25,39 +25,50 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
   ctx.restore()
 }
 const weekLabels=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"]
-function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",weight=400,maxWidth?:number){
-  ctx.font=weight+" "+size+"px sans-serif"
+// The iOS bridge accepts a number for system font size. A CSS font
+// shorthand silently fell back to the same font size on the iPhone.
+function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",_weight=400,maxWidth=Infinity){
+  ctx.save()
+  ctx.font=size
   ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle"
-  if(maxWidth===undefined)ctx.fillText(t,x,y)
-  else ctx.fillText(t,x,y,maxWidth)
+  const measured=ctx.measureText(t)
+  const width=Number.isFinite(measured.width)&&measured.width>0?measured.width:size*.60*t.length
+  const height=measured.actualBoundingBoxAscent+measured.actualBoundingBoxDescent
+  const fit=Math.min(1,maxWidth/width,Number.isFinite(height)&&height>size?size/height:1)
+  if(fit<1){
+    ctx.translate(x,y)
+    ctx.scale(fit,fit)
+    ctx.fillText(t,0,0)
+  }else ctx.fillText(t,x,y)
+  ctx.restore()
+  return width*fit
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean){
   ctx.fillStyle="#000000";ctx.fillRect(0,0,w,h)
-  const s=h/160, left=w*.065, usable=w-left*2, column=usable/7
+  const s=h/160, left=w*(wide?.065:.105), usable=w-left*2, column=usable/7
   data.week.forEach((day,i)=>{
     const x=left+(i+.5)*column,active=day.date.getDate()===data.today.date.getDate()
     const future=day.date>data.today.date
-    label(ctx,weekLabels[i],x,11*s,(wide?10:8.4)*s,"#96969D","center")
-    if(active){ctx.fillStyle="#FF8037";ctx.beginPath();ctx.arc(x,27*s,8.5*s,0,Math.PI*2);ctx.fill()}
-    label(ctx,String(day.date.getDate()),x,27*s,(wide?12:10.5)*s,active?"#FFFFFF":future?"#696970":"#C8C8CD","center",active?600:400)
-    drawRings(ctx,day.values,x,44*s,Math.min(column*.66,18*s),false,future)
+    label(ctx,weekLabels[i],x,13*s,(wide?10:7.4)*s,"#A1A1A6","center",400,column*.84)
+    if(active){ctx.fillStyle="#FF8037";ctx.beginPath();ctx.arc(x,28*s,(wide?8.5:7.1)*s,0,Math.PI*2);ctx.fill()}
+    label(ctx,String(day.date.getDate()),x,28*s,(wide?12:10)*s,active?"#FFFFFF":future?"#696970":"#C8C8CD","center",active?600:400)
+    drawRings(ctx,day.values,x,44*s,Math.min(column*.67,(wide?18:14)*s),false,future)
   })
-  const ring=Math.min(w*(wide?.36:.44),(wide?89:68)*s)
-  const cx=wide?w*.28:w*.27,cy=wide?109*s:105*s
+  const ring=Math.min(w*(wide?.36:.43),(wide?89:68)*s)
+  const cx=wide?w*.28:w*.28,cy=wide?109*s:102*s
   drawRings(ctx,data.today.values,cx,cy,ring,true)
-  const lx=wide?w*.58:w*.53,maxWidth=w-lx-8*s
+  const lx=wide?w*.58:w*.535,maxWidth=w-lx-(wide?8:14)*s
   metrics.forEach((m,i)=>{
-    const y=(wide?72:72)*s+i*(wide?25:23)*s
+    const y=(wide?72:70)*s+i*(wide?25:23)*s
     ctx.fillStyle=m.from;ctx.beginPath();ctx.arc(lx,y,2.2*s,0,Math.PI*2);ctx.fill()
     label(ctx,m.name,lx+6.5*s,y,(wide?10.5:8)*s,"#A3A3AA","left",400,maxWidth-6.5*s)
     const n=data.today.values[i],value=n===null?"—":num.format(n)
     const font=(wide?20:14)*s,base=y+(wide?11.8:10)*s
-    label(ctx,value,lx,base,font,"#F1F1F3","left",500,maxWidth*.54)
-    const advance=Math.min(ctx.measureText(value).width,maxWidth*.54)
+    const advance=label(ctx,value,lx,base,font,"#F1F1F3","left",500,maxWidth*.48)
     label(ctx,"/"+num.format(m.goal)+" "+m.unit,lx+advance+1.5*s,base+(wide?1.8:1)*s,(wide?10.8:7.9)*s,
       "#A0A0A7","left",400,maxWidth-advance-1.5*s)
   })
-  label(ctx,(data.steps===null?"—":num.format(data.steps))+" passos",lx,wide?148*s:145*s,
+  label(ctx,(data.steps===null?"—":num.format(data.steps))+" passos",lx,wide?148*s:141*s,
     (wide?10.5:9)*s,"#C8CDD4","left",500,maxWidth)
 }
 export function ActivityView({data,width,height,wide=false,link}:{data:Report;width:number;height:number;wide?:boolean;link?:string}){

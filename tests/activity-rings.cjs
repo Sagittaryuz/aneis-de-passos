@@ -55,9 +55,22 @@ function run(host={}){
  for(const [w,h] of [[155,155],[171,171],[364,170],[364,379]]){
   const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[]
   const paint=new Proxy(ctx,{get(t,k){if(k==='drawImage')return (m,x,y,width,height)=>{assert(x>=0&&x+width<=w&&y>=0&&y+height<=h);drawn.push(m.systemName)};
-    const v=t[k];return typeof v==='function'?v.bind(t):v},set(t,k,v){t[k]=v;return true}})
+    if(k==='fillText')return (value,x,y)=>{
+      const a=t.getTransform(),xx=a.a*x+a.e,yy=a.d*y+a.f,ink=t.measureText(value),width=ink.width*a.a
+      const left=t.textAlign==='center'?xx-width/2:xx
+      assert(left>=-.05&&left+width<=w+.05,`text ${value} crops at ${w}x${h}`)
+      if(['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].includes(value)){
+        assert(width<=w*.79/7+.1||w>200,`weekday columns overlap: ${value}`)
+      }
+      assert(yy>=0&&yy<=h,`text ${value} outside height`)
+      return t.fillText(value,x,y)
+    }
+    const v=t[k];return typeof v==='function'?v.bind(t):v},set(t,k,v){
+      if(k==='font'){assert.equal(typeof v,'number','Scripting requires native numeric font size');t.font=v+'px sans-serif'}
+      else t[k]=v;return true
+    }})
   view.drawCard(paint,w,h,v,w>200);assert.deepEqual(drawn,['flame.fill','figure.run','figure.stand'])
-  if(process.env.ACTIVITY_PREVIEW&&w===364&&h===170)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
+  if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
  }
  console.log('PASS: weekly dates/history, 3 Fitness metrics, real zero, quantity fallback, privacy, midnight, and 4 Canvas sizes.')
 })().catch(e=>{console.error(e);process.exitCode=1})
