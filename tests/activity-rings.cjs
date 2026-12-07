@@ -148,8 +148,15 @@ function run(host={}){
   assert(Math.abs(geometry.centers[0]-geometry.pillW/2-geometry.pad)<1e-7);
   assert(Math.abs(geometry.centers[2]+geometry.pillW/2-(w-geometry.pad))<1e-7);
   assert(geometry.diameter>Math.min(w*.41,64*h/160));
-  assert(geometry.cy-geometry.diameter*.487>=geometry.ringTop-1e-7);
-  assert(geometry.cy+geometry.diameter*.363<=geometry.pillY-5*geometry.scale+1e-7);
+  const gapAbove=geometry.cy-geometry.diameter*geometry.ringTopExtent-geometry.miniBottom;
+  const gapBelow=geometry.pillY-geometry.cy-geometry.diameter*geometry.ringBottomExtent;
+  assert(gapAbove>=4*geometry.scale&&gapBelow>=4*geometry.scale);
+  assert(Math.abs(gapAbove-gapBelow)<1e-7);
+  if(w<=200){
+    const priorCy=geometry.edgeY+36*geometry.scale+
+      (geometry.pillY-5*geometry.scale-(geometry.edgeY+36*geometry.scale)-geometry.diameter*.85)/2+geometry.diameter*.487;
+    assert(geometry.cy<priorCy);
+  }
   const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
   view.drawCard(record,w,h,v,w>200);
   assert.deepEqual(textCalls.slice(0,7),["D","S","T","Q","Q","S","S"]);

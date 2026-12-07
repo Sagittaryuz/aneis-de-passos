@@ -13,7 +13,7 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
   const first=showIcons?Math.PI*.75:-Math.PI/2,sweep=showIcons?Math.PI*1.5:Math.PI*2;
   ctx.save();ctx.globalAlpha=dim?.44:1
   metrics.forEach((m,i)=>{
-    const radius=diameter*(.434-i*.126),stroke=diameter*.106
+    const radius=diameter*(outerRadius-i*.126),stroke=diameter*ringHalfStroke*2
     const ratio=progress(values[m.slot],m.goal)
     ctx.lineWidth=stroke;ctx.lineCap="round";ctx.strokeStyle=m.track
     ctx.beginPath();ctx.arc(cx,cy,radius,first,first+sweep);ctx.stroke()
@@ -30,6 +30,9 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
   })
   ctx.restore()
 }
+const outerRadius=.434, ringHalfStroke=.053;
+const ringTopExtent=outerRadius+ringHalfStroke;
+const ringBottomExtent=outerRadius*Math.SQRT1_2+ringHalfStroke;
 const weekLabels=["D","S","T","Q","Q","S","S"]
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
@@ -62,22 +65,25 @@ export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240){
   const legendH=23*scale,pillH=11.5*scale,pillY=h-edgeY-legendH;
   const ringTop=edgeY+36*scale,ringBottom=pillY-5*scale;
   const diameter=Math.max(0,Math.min((w-2*pad)/.974,(ringBottom-ringTop)/.85));
-  const cy=ringTop+(ringBottom-ringTop-diameter*.85)/2+diameter*.487;
+  const miniDiameter=Math.min(contentW/7*.74,19*scale);
+  const miniY=edgeY+22*scale,miniBottom=miniY+miniDiameter*ringTopExtent;
+  // Center the visible arc, not the containing circle: the rings open at the bottom.
+  const cy=(miniBottom+pillY)/2+diameter*(ringTopExtent-ringBottomExtent)/2;
   const gap=4*scale,columnWidth=(contentW-2*gap)/3;
   const pillW=Math.min(columnWidth,44*scale);
   const centers=[pad+pillW/2,w/2,w-pad-pillW/2];
-  return {scale,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,ringTop};
+  return {scale,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY,miniBottom,ringTopExtent,ringBottomExtent};
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
-  const {scale:s,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy}=cardLayout(w,h,wide,large);
+  const {scale:s,pad,edgeY,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY}=cardLayout(w,h,wide,large);
   const left=pad,column=contentW/7;
   data.week.forEach((day,i)=>{
     const x=left+(i+.5)*column,active=+day.date===+data.today.date;
     const future=day.date>data.today.date;
-    const letterY=edgeY+5*s,miniY=edgeY+22*s;
+    const letterY=edgeY+5*s;
     if(active){ctx.fillStyle=metrics[0].color;ctx.beginPath();ctx.arc(x,letterY,5.7*s,0,Math.PI*2);ctx.fill()}
     label(ctx,weekLabels[i],x,letterY,8*s,active?"#FFFFFF":future?"#77777D":"#B2B2BA","center",400,column*.84);
-    if(diameter>0)drawRings(ctx,day.values,x,miniY,Math.min(column*.74,19*s),false,future);
+    if(diameter>0)drawRings(ctx,day.values,x,miniY,miniDiameter,false,future);
   });
   if(diameter>0)drawRings(ctx,data.today.values,w/2,cy,diameter,true);
   metrics.forEach((m,i)=>{
