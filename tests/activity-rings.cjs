@@ -178,8 +178,8 @@ function run(host={}){
       assert.deepEqual(icons,["moon.fill","figure.walk","flame.fill"]);
       assert.deepEqual(days,Array.from("DSTQQSS").flatMap(day=>Array(5).fill(day)));
       assert(shadows.length>0&&shadows.every(offset=>offset>0&&offset<.5));
-      if(name==="empty"||name==="missing")assert(fills.every(f=>f==="#FFFFFF"));
-      if(name==="filled")assert(fills.every(f=>f==="#101010"));
+      assert(fills.length>0&&fills.every(f=>f==="#FFFFFF"),"ring values must be white on both fill and track");
+
       if(process.env.ACTIVITY_PREVIEW&&w===164&&(name==="filled"||name==="empty")){
         fs.writeFileSync(process.env.ACTIVITY_PREVIEW.replace(/\\.png$/,"")+"-"+name+".png",canvas.toBuffer("image/png"));
       }

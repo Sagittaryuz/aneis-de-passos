@@ -85,12 +85,12 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
     // One low-opacity pass, less than half a point at typical 2x2 sizes.
     ctx.fillStyle=onFill?"rgba(0,0,0,0.23)":"rgba(0,0,0,0.39)";
     ctx.fillText(char,0,size*.046);
-    if(crosses){
+    if(onFill||crosses){
       ctx.fillStyle="#101010";
       const outline=size*.070;
       for(const [dx,dy] of [[-outline,0],[outline,0],[0,-outline],[0,outline]])ctx.fillText(char,dx,dy);
     }
-    ctx.fillStyle=onFill?"#101010":"#FFFFFF";
+    ctx.fillStyle="#FFFFFF";
     boldInk(ctx,char,0,0,size);
     ctx.restore();
   }
