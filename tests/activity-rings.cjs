@@ -145,8 +145,12 @@ function run(host={}){
       ["missing",[null,null,null]],
       ["large-values",[150000,123456789,98765]],
     ]){
-      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[],days=[];
+      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[],days=[],miniCenters=[];
       const paint=new Proxy(ctx,{get(t,k){
+        if(k==="arc")return (x,y,r,from,to)=>{
+          if(y===g.miniY&&from===-Math.PI/2&&r===g.miniDiameter*.434)miniCenters.push(x);
+          return t.arc(x,y,r,from,to);
+        };
         if(k==="drawImage")return (icon,x,y,sw,sh)=>{
           assert(x>=0&&y>=0&&x+sw<=w&&y+sh<=h);
           const i=icons.length,m=model.metrics[i],r=g.diameter*(.434-i*.10);
@@ -177,6 +181,11 @@ function run(host={}){
       assert.deepEqual(glyphs.map(z=>z.join("")),Array.from(wanted));
       assert.deepEqual(icons,["moon.fill","figure.walk","flame.fill"]);
       assert.deepEqual(days,Array.from("DSTQQSS").flatMap(day=>Array(5).fill(day)));
+      const weekX=[...new Set(miniCenters)];
+      const side=Math.max(g.dayRadius,g.miniDiameter*.487)+4*g.scale;
+      assert.equal(weekX.length,7);
+      weekX.forEach((x,i)=>assert(Math.abs(x-(g.pad+side+i*(g.contentW-2*side)/6))<1e-6));
+      assert(Math.abs((weekX[0]+weekX[6])/2-w/2)<1e-6);
       assert(shadows.length>0&&shadows.every(offset=>offset>0&&offset<.5));
       if(name==="empty"||name==="missing")assert(fills.every(f=>f==="#FFFFFF"));
       if(name==="filled")assert(fills.every(f=>f==="#101010"));

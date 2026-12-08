@@ -142,7 +142,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
     const g=compactLayout(w,h),{scale:s,pad,contentW,letterY,dayRadius,miniY,miniDiameter,diameter,cy}=g;
     const column=contentW/7;
     data.week.forEach((day,i)=>{
-      const edge=Math.max(dayRadius,miniDiameter*ringTopExtent);
+      const edge=Math.max(dayRadius,miniDiameter*ringTopExtent)+4*s;
       const x=pad+edge+i*(contentW-2*edge)/6,active=+day.date===+data.today.date,future=day.date>data.today.date;
       if(active){ctx.fillStyle=metrics[0].color;ctx.beginPath();ctx.arc(x,letterY,dayRadius,0,Math.PI*2);ctx.fill()}
       label(ctx,weekLabels[i],x,letterY,7.2*s,active?"#101010":future?"#96969C":"#E9E9EB","center",700,column*.84);
