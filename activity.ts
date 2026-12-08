@@ -17,7 +17,7 @@ export function weekDates(now:Date){
   const sunday=dayPlus(localStart(now),-now.getDay())
   return Array.from({length:7},(_,i)=>dayPlus(sunday,i))
 }
-export function nextRefresh(now:Date,missing:boolean){return new Date(Math.min(+dayPlus(now,1),+now+(missing?15:20)*60000))}
+export function nextRefresh(now:Date,missing:boolean){return new Date(Math.min(+dayPlus(now,1),+now+(missing?10:15)*60000))}
 export function progress(value:number|null,goal:number){return value===null||goal<=0?0:Math.min(1,Math.max(0,value/goal))}
 const key=(d:Date)=>[d.getFullYear(),d.getMonth(),d.getDate()].join("/")
 type RingQuantity = "activeEnergyBurned"|"stepCount"

@@ -1,13 +1,13 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict')
 const ts=require('typescript')
 const directory=path.join(__dirname,'..')
-const files=Object.fromEntries(['activity.ts','view.tsx','widget.tsx','index.tsx','background.ts'].map(n=>[n,fs.readFileSync(path.join(directory,n),'utf8')]))
+const files=Object.fromEntries(['activity.ts','view.tsx','widget.tsx','index.tsx','background.ts','cache.ts'].map(n=>[n,fs.readFileSync(path.join(directory,n),'utf8')]))
 function run(host={}){
  const events=[],modules={}
  const sdk={Canvas:'Canvas',Image:'Image',ZStack:'ZStack',Rectangle:'Rectangle',Text:'Text',Link:'Link',
   Widget:{family:'systemSmall',displaySize:{width:160,height:160},present:(node,update)=>events.push({node,update}),reloadAll(){}},
   Script:{name:'Anéis de Passos',createRunSingleURLScheme:n=>'scripting://'+n,exit(){}},...host.sdk}
- const context={Date,Intl,console,UIImage:{fromBase64String(s){assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(s,'base64')).digest('hex'),'5d0fc7f05533af6534525cf8f86484028614a01587b717fa7d99836b9c00c094');return {type:'background'}}},Health:host.Health,HealthUnit:host.HealthUnit,DateComponents:host.DateComponents,Dialog:host.Dialog??{alert:async()=>{}},
+ const context={Date,Intl,console,setTimeout,clearTimeout,Keychain:host.Keychain,UIImage:{fromBase64String(s){assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(s,'base64')).digest('hex'),'5d0fc7f05533af6534525cf8f86484028614a01587b717fa7d99836b9c00c094');return {type:'background'}}},Health:host.Health,HealthUnit:host.HealthUnit,DateComponents:host.DateComponents,Dialog:host.Dialog??{alert:async()=>{}},
   createElement:(type,props,...children)=>({type,props,children})}
  function load(name){
   if(name==='scripting')return sdk
@@ -116,6 +116,37 @@ function run(host={}){
  const crossing=model.weekDates(new Date(2026,0,1));assert.equal(crossing[0].getDay(),0);assert.equal(crossing[0].getFullYear(),2025);assert.equal(crossing[6].getDay(),6);
  assert.equal(String(model.metrics.map(m=>m.type)),'sleepAnalysis,stepCount,activeEnergyBurned')
  assert.equal(String(model.metrics.map(m=>m.color)),'#F7114E,#A4FC00,#38E7E4')
+
+ // Separate host invocations model opening the app and subsequent widget refreshes.
+ const records=new Map(), options=[]
+ const keys={get:k=>records.get(k),set(k,v,o){records.set(k,v);options.push(o);return true}}
+ const seed=run({Keychain:keys}).load('cache.ts')
+ const day=await seed.readPersistent(now,100,async()=>v)
+ assert.equal(String(day.data.today.values),'400,7542,450')
+ assert.equal(day.missing,false)
+ assert.equal(options[0].synchronizable,false)
+ assert.equal(options[0].accessibility,'first_unlock_this_device')
+ const second=run({Keychain:keys}).load('cache.ts')
+ const offline=await second.readPersistent(new Date(+now+60000),100,async()=>{throw Error('temporarily unavailable')})
+ assert.equal(String(offline.data.today.values),'400,7542,450')
+ assert.equal(offline.missing,true)
+ assert.equal(options.length,1)
+ const partial={...v,week:v.week.map((d,i)=>i===6?{...d,values:[null,7999,null]}:d)}
+ const late=await second.readPersistent(new Date(+now+120000),100,async()=>partial)
+ assert.equal(String(late.data.today.values),'400,7999,450')
+ assert.equal(late.missing,true)
+ const hang=await second.readPersistent(new Date(+now+180000),5,async()=>new Promise(()=>{}))
+ assert.equal(String(hang.data.today.values),'400,7999,450')
+ assert.equal(hang.missing,true)
+ const zeroReport={...v,week:v.week.map((d,i)=>i===6?{...d,values:[0,0,null]}:d)}
+ const reset=await second.readPersistent(new Date(+now+240000),100,async()=>zeroReport)
+ assert.equal(String(reset.data.today.values),'0,0,450')
+ const noCarry=await second.readPersistent(new Date(2026,10,22,0,1),100,async()=>{throw Error('locked')})
+ assert.equal(String(noCarry.data.today.values),',,')
+ const expiry=await second.readPersistent(new Date(2026,10,30,12),100,async()=>{throw Error('locked')})
+ assert.equal(String(expiry.data.today.values),',,')
+ assert.equal(+model.nextRefresh(now,true),+now+10*60000)
+ assert.equal(+model.nextRefresh(now,false),+now+15*60000)
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]]){
