@@ -23,6 +23,12 @@ function run(host={}){
  return {load,events}
 }
 (async()=>{
+ const ink=run().load('view').weekdayInk
+ assert.equal(ink(0,false,'#fff'),'#FF626D')
+ assert.equal(ink(6,false,'#fff'),'#63ADFF')
+ assert.equal(ink(0,true,'#fff'),'#38000C')
+ assert.equal(ink(6,true,'#fff'),'#061637')
+ for(let i=1;i<6;i++)assert.equal(ink(i,i===2,'#abc'),'#abc')
  const now=new Date(2026,10,21,18,42),queries=[]
  const samples={stepCount:['count',7542],activeEnergyBurned:['kcal',310]}
  const at=(d,h,m=0)=>new Date(2026,10,d,h,m)
