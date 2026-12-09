@@ -164,6 +164,11 @@ function run(host={}){
     assert(g.miniY-g.letterY>=13*g.scale);
     assert.equal(g.bottom,8+141*ativosScaleY);
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<=g.bottom+1e-7);
+    const extent=.434+.04,bottomExtent=.434*Math.SQRT1_2+.04;
+    const before=Math.max(0,Math.min(g.contentW/(2*extent),(g.bottom-g.ringTop)/(extent+bottomExtent)));
+    assert(Math.abs(g.diameter-before*.96)<1e-7);
+    assert(Math.abs(g.cy+g.diameter*bottomExtent-(g.ringTop+before*(extent+bottomExtent)))<1e-7);
+    assert(g.cy-g.diameter*extent>g.ringTop);
     const placement=[0,.05,.3,.5,.8,1].map(p=>view.arcLabelPlacement(40,11,p,31));
     assert(placement[5].angle-placement[2].angle>Math.PI*.9,"labels travel with progress");
     for(const [i,p] of [.3,.5,.8,1].entries()){

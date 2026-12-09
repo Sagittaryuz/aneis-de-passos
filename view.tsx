@@ -43,8 +43,11 @@ export function compactLayout(w:number,h:number){
   const contentW=146*s,pad=(w-contentW)/2,top=8+5*scaleY,bottom=8+141*scaleY;
   const dayRadius=5.3*s,letterY=top+dayRadius,miniY=letterY+13.1*s,miniDiameter=11*s;
   const ringTop=miniY+miniDiameter*ringTopExtent+2.2*s;
-  const diameter=Math.max(0,Math.min(contentW/(2*compactExtent),(bottom-ringTop)/(compactExtent+compactBottom)));
-  const cy=ringTop+diameter*compactExtent;
+  const fittedDiameter=Math.max(0,Math.min(contentW/(2*compactExtent),(bottom-ringTop)/(compactExtent+compactBottom)));
+  const diameter=fittedDiameter*.96;
+  // Keep the lower edge of the visible arc fixed; the gap grows only above it.
+  const base=ringTop+fittedDiameter*(compactExtent+compactBottom);
+  const cy=base-diameter*compactBottom;
   return {scale:s,pad,contentW,top,bottom,ringTop,letterY,dayRadius,miniY,miniDiameter,diameter,cy};
 }
 export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number){
