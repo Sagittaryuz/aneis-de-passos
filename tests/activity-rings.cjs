@@ -24,9 +24,9 @@ function run(host={}){
 }
 (async()=>{
  const ink=run().load('view').weekdayInk
- assert.equal(ink(0,false,'#fff'),'#FF626D')
+ assert.equal(ink(0,false,'#fff'),'#F7114E')
  assert.equal(ink(6,false,'#fff'),'#63ADFF')
- assert.equal(ink(0,true,'#fff'),'#38000C')
+ assert.equal(ink(0,true,'#fff'),'#F7114E')
  assert.equal(ink(6,true,'#fff'),'#061637')
  for(let i=1;i<6;i++)assert.equal(ink(i,i===2,'#abc'),'#abc')
  const now=new Date(2026,10,21,18,42),queries=[]
@@ -155,6 +155,13 @@ function run(host={}){
  assert.equal(+model.nextRefresh(now,false),+now+15*60000)
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
+ for(const [w,h] of [[164,164],[364,170]]){
+  const ctx=createCanvas(w,h).getContext('2d'),fills=[],letters=[];
+  const spy=new Proxy(ctx,{get(t,k){if(k==='drawImage')return ()=>{};if(k==='fill')return (...a)=>{fills.push(t.fillStyle.toUpperCase());return t.fill(...a)};if(k==='fillText')return (text,...a)=>{if(text==='D')letters.push(t.fillStyle.toUpperCase());return t.fillText(text,...a)};const value=t[k];return typeof value==='function'?value.bind(t):value},set(t,k,value){t[k]=value;return true}});
+  view.drawCard(spy,w,h,{...v,today:v.week[0]},w>200);
+  assert.equal(fills[0],'#FFFFFF','active Sunday badge contrasts with red text');
+  assert(letters.includes('#F7114E'),'active Sunday glyph has requested color');
+ }
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]]){
   if(w<=200){
     const g=view.compactLayout(w,h),stroke=g.diameter*.08;
