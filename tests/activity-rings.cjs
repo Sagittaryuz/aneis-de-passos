@@ -124,7 +124,7 @@ function run(host={}){
 
  const {createCanvas}=require('@napi-rs/canvas')
  // Exercise the actual widget entry point with distinct Health slot fractions.
- for(const [family,width,height] of [['systemSmall',164,164],['systemMedium',364,170],['systemLarge',364,379],['systemExtraLarge',720,340]]){
+ for(const [family,width,height] of [['systemSmall',155,155],['systemSmall',164,164],['systemMedium',364,170],['systemLarge',364,379],['systemExtraLarge',720,340]]){
    const size={width,height},app=run({sdk:{Widget:{family,displaySize:size,present:node=>app.events.push(node)}}});
    const week=v.week.map(day=>({...day,values:[400,2500,360]}));
    app.load('cache.ts').readPersistent=async()=>({data:{...v,week,today:week[3]},missing:false});
@@ -132,13 +132,15 @@ function run(host={}){
    const node=app.events[0],root=node.type(node.props),small=family==='systemSmall';
    assert.match(root.props.accessibilityLabel,/Passos: 2.500, Calorias: 400 kcal, Sono: 6h/);
    const view=app.load('view'),g=small?view.compactLayout(width,height):view.cardLayout(width,height);
-   const t=createCanvas(width,height).getContext('2d'),arcs=[],icons=[];
+   const t=createCanvas(width,height).getContext('2d'),arcs=[],icons=[],stepGoals=[];
    const ctx=new Proxy(t,{get(target,k){
+     if(k==='fillText')return (text,x,y)=>{if(text.endsWith(' PASSOS'))stepGoals.push(text);t.fillText(text,x,y)};
      if(k==='drawImage')return icon=>icons.push(icon.systemName);
      if(k==='arc')return (x,y,r,a,b)=>{arcs.push({x,y,r,a,b,color:t.strokeStyle.toUpperCase()});t.arc(x,y,r,a,b)};
      return typeof t[k]==='function'?t[k].bind(t):t[k];
    },set(target,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
    root.children[1].props.draw(ctx,size);
+   assert.deepEqual(stepGoals,small?Array(5).fill('10.000 PASSOS'):[]);
    assert.deepEqual(icons,['figure.walk','flame.fill','moon.fill']);
    const dayRadius=small?g.dayRadius:5.7*g.scale;
    assert(g.miniY+g.miniDiameter*.487<g.letterY-dayRadius);
@@ -321,7 +323,7 @@ function run(host={}){
       const paint=new Proxy(ctx,{get(t,k){
         if(k==='drawImage')return ()=>{};
         if(k==='fillText')return (text,x,y)=>{
-          const i=activity.metrics.findIndex(m=>activity.metricValue(m,m.goal).toUpperCase()===text);
+          const i=activity.metrics.findIndex(m=>activity.metricValue(m,m.goal).toUpperCase()+(m.type==='stepCount'?' PASSOS':'')===text);
           if(i>=0){
             const tr=t.getTransform(),ink=t.measureText(text);
             assert.equal(t.fillStyle.toUpperCase(),activity.metrics[i].color);
@@ -334,11 +336,12 @@ function run(host={}){
         return typeof t[k]==='function'?t[k].bind(t):t[k];
       },set(t,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
       card.drawCard(paint,w,h,v,false);
-      const opening=g.diameter*(.234*Math.SQRT1_2-.04);
+
       let lastTop=g.miniY-g.miniDiameter*.487;
       bounds.forEach((passes,i)=>{
         assert.equal(passes.length,5);
         const [l,r,t,b]=[0,1,2,3].map(j=>(j%2?Math.max:Math.min)(...passes.map(p=>p[j])));
+        const opening=g.diameter*((i===0?.434:.234)*Math.SQRT1_2-.04);
         assert(l>w/2-opening&&r<w/2+opening&&b<lastTop,'goals clear caps and adjacent rows');
         assert(Math.abs((l+r)/2-w/2)<.1);
         assert(Math.abs((t+b)/2-g.cy-g.diameter*(.434-i*.10)*Math.SQRT1_2)<.1);

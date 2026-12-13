@@ -221,7 +221,10 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
       metrics.forEach((m,i)=>{
         const value=data.today.values[m.slot];
         const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
-        label(ctx,metricValue(m,m.goal),w/2,cy+r*Math.SQRT1_2,diameter*.055,m.color,"center",700,goalWidth,true);
+        const steps=m.type==="stepCount";
+        const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
+        const width=steps?2*r*Math.SQRT1_2-stroke-3*s:goalWidth;
+        label(ctx,goal,w/2,cy+r*Math.SQRT1_2,diameter*.055,m.color,"center",700,width,true);
         const excess=extraLap(value,m.goal);
         const end=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
         const side=stroke*.60;
