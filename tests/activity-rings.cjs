@@ -25,7 +25,7 @@ function run(host={}){
 (async()=>{
  const ink=run().load('view').weekdayInk
  assert.equal(ink(0,false,'#fff'),'#F7114E')
- assert.equal(ink(6,false,'#fff'),'#63ADFF')
+ assert.equal(ink(6,false,'#fff'),'#38E7E4')
  for(let i=0;i<7;i++)assert.equal(ink(i,true,'#fff'),i===0||i===6?'#FFFFFF':'#1E1E1E')
  for(let i=1;i<6;i++)assert.equal(ink(i,false,'#abc'),'#abc')
  const now=new Date(2026,10,21,18,42),queries=[]
@@ -195,6 +195,8 @@ function run(host={}){
    const r=600*.434,half=600*(compact?.04:.053);
    const red=(a,radius=r)=>ctx.getImageData(300+radius*Math.cos(start+a),300+radius*Math.sin(start+a),1,1).data[0];
    if(minutes%480===0){assert.equal(red(sweep/2),minutes===480?247:128);continue}
+   const open=icons||compact;
+   assert.equal(red(-half*.65/r),open?128:247,'only open rings have a dark starting cap');
    const end=sweep*(minutes%480)/480,inside=end-Math.min(end,half/r)*.23;
    assert.equal(red(inside),128);
    assert.equal(red(inside,r+.85*half),247);
@@ -202,9 +204,10 @@ function run(host={}){
    assert.equal(red(sweep*.75),247);
   }
  }
- const badges=['#F7114E','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#0A84FF']
+ const badges=['#F7114E','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#38E7E4']
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]])for(let day=0;day<7;day++){
   const ctx=createCanvas(w,h).getContext('2d'),fills=[],letters=[];
+  const inkBounds=[];
   let arc;
   const spy=new Proxy(ctx,{get(t,k){
     if(k==='drawImage')return ()=>{};
@@ -214,6 +217,8 @@ function run(host={}){
       if(/^[DSTQ]$/.test(text)){
         const m=t.getTransform(),px=m.a*x+m.e,py=m.d*y+m.f;
         // Bold glyphs are painted in several passes around one anchor.
+        const {actualBoundingBoxLeft:l,actualBoundingBoxRight:r,actualBoundingBoxAscent:a,actualBoundingBoxDescent:d}=t.measureText(text);
+        inkBounds.push([px-l*m.a,px+r*m.a,py-a*m.d,py+d*m.d]);
         const prev=letters.at(-1);
         if(!prev||Math.abs(prev.x-px)>w/35)letters.push({x:px,y:py,color:t.fillStyle.toUpperCase()});
         else assert.equal(t.fillStyle.toUpperCase(),prev.color);
@@ -221,14 +226,19 @@ function run(host={}){
       return t.fillText(text,x,y,...a)
     };
     const value=t[k];return typeof value==='function'?value.bind(t):value
-  },set(t,k,value){t[k]=value;return true}});
+  },set(t,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
   view.drawCard(spy,w,h,{...v,today:v.week[day]},w>200);
   assert.equal(letters.length,7);
   assert.equal(letters[day].color,day===0||day===6?'#FFFFFF':'#1E1E1E');
-  const circles=fills.filter(f=>Math.abs(f.y-letters[day].y)<1);
+  if(day!==6)assert.equal(letters[6].color,'#38E7E4');
+  const circles=fills.filter(f=>Math.abs(f.y-letters[day].y)<3);
   assert.equal(circles.length,1);
   assert.equal(circles[0].color,badges[day]);
-  assert(Math.abs(circles[0].x-letters[day].x)<1);
+  const ink=inkBounds.slice(day*5,day*5+5);
+  for(const [axis,j] of [['x',0],['y',2]]){
+    const center=(Math.min(...ink.map(b=>b[j]))+Math.max(...ink.map(b=>b[j+1])))/2;
+    assert(Math.abs(circles[0][axis]-center)<.01,[w,h,day,axis,center,circles[0][axis]].join(' '));
+  }
  }
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]]){
   if(w<=200){

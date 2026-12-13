@@ -22,7 +22,7 @@ function extraLap(value:number|null,goal:number){
   if(value===null||value<=goal)return 0
   return (value%goal)/goal||1
 }
-function drawExtraLap(ctx:any,cx:number,cy:number,r:number,stroke:number,start:number,span:number,color:string,full:boolean){
+function drawExtraLap(ctx:any,cx:number,cy:number,r:number,stroke:number,start:number,span:number,color:string,full:boolean,open:boolean){
   const dark="#"+color.slice(1).replace(/../g,pair=>Math.round(parseInt(pair,16)*.52).toString(16).padStart(2,"0"))
   if(full){
     ctx.strokeStyle=dark
@@ -39,6 +39,8 @@ function drawExtraLap(ctx:any,cx:number,cy:number,r:number,stroke:number,start:n
     ctx.lineTo(cx+radius*Math.cos(angle),cy+radius*Math.sin(angle))
   }
   ctx.arc(cx,cy,r-half,base,start,true)
+  // Cover only the exterior half of the existing round origin on open arcs.
+  if(open)ctx.arc(cx+r*Math.cos(start),cy+r*Math.sin(start),half,start+Math.PI,start+2*Math.PI)
   ctx.closePath();ctx.fill()
 }
 export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false,arcLabels=false){
@@ -56,7 +58,7 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
     const x=cx+radius*Math.cos(first),y=cy+radius*Math.sin(first)
     ctx.fillStyle=m.color;ctx.beginPath();ctx.arc(x,y,stroke/2,0,2*Math.PI);ctx.fill()
     const extra=extraLap(values[m.slot],m.goal)
-    if(extra>0)drawExtraLap(ctx,cx,cy,radius,stroke,first,sweep*extra,m.color,extra===1)
+    if(extra>0)drawExtraLap(ctx,cx,cy,radius,stroke,first,sweep*extra,m.color,extra===1,open)
     if(showIcons){
       const side=stroke*.65
       ctx.drawImage({systemName:m.symbol,tintColor:"white"},x-side/2,y-side/2,side,side)
@@ -136,7 +138,7 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
 const weekLabels=["D","S","T","Q","Q","S","S"]
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
-function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",weight=400,maxWidth=Infinity){
+function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",weight=400,maxWidth=Infinity,centerInk=false){
   t=t.toLocaleUpperCase("pt-BR")
   ctx.save()
   ctx.font=size
@@ -145,6 +147,13 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
   const width=Number.isFinite(measured.width)&&measured.width>0?measured.width:size*.60*t.length
   const height=measured.actualBoundingBoxAscent+measured.actualBoundingBoxDescent
   const fit=Math.min(1,maxWidth/width,Number.isFinite(height)&&height>size?size/height:1)
+  if(centerInk){
+    const dx=(measured.actualBoundingBoxLeft-measured.actualBoundingBoxRight)/2
+    const dy=(measured.actualBoundingBoxAscent-measured.actualBoundingBoxDescent)/2
+    // Some Canvas hosts report only advance or alphabetic bounds for middle.
+    x+=fit*(Number.isFinite(dx)&&Math.abs(dx)<size*.2?dx:t==="D"?size*.023:0)
+    y+=fit*(Number.isFinite(dy)&&height>0&&Math.abs(dy)<size*.2?dy:-size*.046)
+  }
   if(fit<1){
     ctx.translate(x,y)
     ctx.scale(fit,fit)
@@ -175,12 +184,12 @@ export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240,missin
   return {scale,pad,edgeY,edgeBottom,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY,miniBottom,ringTopExtent,ringBottomExtent};
 }
 function weekdayCircle(index:number){
-  return index===0?"#F7114E":index===6?"#0A84FF":"#FFFFFF";
+  return index===0?"#F7114E":index===6?"#38E7E4":"#FFFFFF";
 }
 export function weekdayInk(index:number,active:boolean,standard:string){
   if(active)return index===0||index===6?"#FFFFFF":backgroundColor;
   if(index===0)return "#F7114E";
-  if(index===6)return "#63ADFF";
+  if(index===6)return "#38E7E4";
   return standard;
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
@@ -191,7 +200,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
       const edge=Math.max(dayRadius,miniDiameter*ringTopExtent)+4*s;
       const x=pad+edge+i*(contentW-2*edge)/6,active=+day.date===+data.today.date,future=day.date>data.today.date;
       if(active){ctx.fillStyle=weekdayCircle(i);ctx.beginPath();ctx.arc(x,letterY,dayRadius,0,Math.PI*2);ctx.fill()}
-      label(ctx,weekLabels[i],x,letterY,7.2*s,weekdayInk(i,active,future?"#96969C":"#E9E9EB"),"center",700,column*.84);
+      label(ctx,weekLabels[i],x,letterY,7.2*s,weekdayInk(i,active,future?"#96969C":"#E9E9EB"),"center",700,column*.84,active);
       drawRings(ctx,day.values,x,miniY,miniDiameter,false,future);
     });
     if(diameter>0){
@@ -216,7 +225,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
     const future=day.date>data.today.date;
     const letterY=edgeY+5.7*s;
     if(active){ctx.fillStyle=weekdayCircle(i);ctx.beginPath();ctx.arc(x,letterY,5.7*s,0,Math.PI*2);ctx.fill()}
-    label(ctx,weekLabels[i],x,letterY,8*s,weekdayInk(i,active,future?"#77777D":"#B2B2BA"),"center",700,column*.84);
+    label(ctx,weekLabels[i],x,letterY,8*s,weekdayInk(i,active,future?"#77777D":"#B2B2BA"),"center",700,column*.84,active);
     if(diameter>0)drawRings(ctx,day.values,x,miniY,miniDiameter,false,future);
   });
   if(diameter>0)drawRings(ctx,data.today.values,w/2,cy,diameter,true);
