@@ -271,7 +271,7 @@ function run(host={}){
       ["tiny",[1,2,1]],
       ["missing",[null,null,null]],
       ["goal",[800,10000,480]],
-      ["sleep-813",[44,1097,493]],
+      ["sleep-813",[46,1157,493]],
       ["just-over",[801,10001,493]],
       ["room",[1400,17500,840]],
       ["mixed",[801,17500,493]],
@@ -290,7 +290,10 @@ function run(host={}){
         if(k==="drawImage")return (icon,x,y,sw,sh)=>{
           assert(x>=0&&y>=0&&x+sw<=w&&y+sh<=h);
           const i=icons.length,m=model.metrics[i],r=g.diameter*(.434-i*.10);
-          const end=Math.PI*(.75+1.5*model.progress(data[m.slot],m.goal));
+          const extra=data[m.slot]>m.goal;
+          const end=Math.PI*(.75+1.5*(extra?0:model.progress(data[m.slot],m.goal)));
+          if(extra)assert.equal(icon.tintColor,'#FFFFFF');
+          assert(Math.abs(sw-stroke*.60)<1e-6);
           assert(Math.abs(x+sw/2-(w/2+r*Math.cos(end)))<1e-6);
           assert(Math.abs(y+sh/2-(g.cy+r*Math.sin(end)))<1e-6);
           icons.push(icon.systemName);
@@ -307,11 +310,12 @@ function run(host={}){
             const metric=model.metrics[idx],value=data[metric.slot];
             assert.equal(t.textAlign,'center');
             assert.equal(ch.length,1,'one curved glyph per anchor');
-            if(value>metric.goal){
+            if(value>metric.goal||name==="sleep-813"){
               const start=Math.PI*.75;
               let a=Math.atan2(yy-g.cy,xx-w/2);
               if(a<start-.25)a+=2*Math.PI;
-              firstInk[idx]=Math.min(firstInk[idx],(a-start)*r-width/2);
+              const anchor=start+(value>metric.goal?0:1.5*Math.PI*value/metric.goal);
+              firstInk[idx]=Math.min(firstInk[idx],(a-anchor)*r-width/2);
               lastInk[idx]=Math.max(lastInk[idx],a-start+width/(2*r));
               assert(Math.abs((xx-w/2)*m.a+(yy-g.cy)*m.b)<1e-4,'tangent to ring');
               assert.equal(t.fillStyle.toUpperCase(),"#FFFFFF");
@@ -329,8 +333,13 @@ function run(host={}){
       assert.deepEqual(glyphs.map(z=>z.join("")),Array.from(wanted));
       for(const [i,metric] of model.metrics.entries()){
         const total=data[metric.slot];
+        if(total<=metric.goal&&name!=="sleep-813")continue;
+        const radius=g.diameter*(.434-i*.10);
+        const reference=view.arcLabelPlacement(radius,stroke,0,10);
+        const gap=(reference.angle-reference.end)*radius-5;
+        assert(Math.abs(firstInk[i]-gap)<.08*stroke,"same icon clearance as the first lap");
+        assert(firstInk[i]>stroke*.30,"value clears icon");
         if(total<=metric.goal)continue;
-        assert(Math.abs(firstInk[i]-.16*stroke)<.08*stroke,"anchored at origin");
         const span=((total%metric.goal)/metric.goal||1)*1.5*Math.PI;
         if(["sleep-813","just-over","next-short"].includes(name))assert(lastInk[i]>span);
         if(["room","two-laps"].includes(name))assert(lastInk[i]<span);

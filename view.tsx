@@ -110,19 +110,16 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
   const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
   const width=widths.reduce((a,b)=>a+b,0);
-  const {fit,cap,end,angle:normalAngle}=arcLabelPlacement(r,stroke,ratio,width);
-  const start=Math.PI*.75,margin=stroke*.16;
-  // The first lap is already filled. Let the total span both tones
-  // along the same arc without changing the measured excess.
-  const angle=excess>0?start+(margin+width*fit/2)/r:normalAngle;
-  const direction=Math.sin(angle)>0?-1:1;
+  // After the goal, anchor the icon and total together at the first
+  // point of the ring. Only the painted progress follows the extra lap.
+  const {fit,cap,end,angle,direction}=arcLabelPlacement(r,stroke,excess>0?0:ratio,width);
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
     const char=chars[i],advance=widths[i]*fit,a=angle+direction*(offset+advance/2)/r;
     offset+=advance;
     if(char===" ")continue;
     const half=advance/(2*r),edge=end+cap;
-    const onFill=ratio>0&&a+half<=edge;
+    const onFill=excess>0||(ratio>0&&a+half<=edge);
     const crosses=ratio>0&&a-half<edge&&!onFill;
     ctx.save();ctx.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));ctx.rotate(a+direction*Math.PI/2);ctx.scale(fit,fit);
     // One low-opacity pass, less than half a point at typical 2x2 sizes.
@@ -139,6 +136,7 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
     ctx.restore();
   }
   ctx.restore();
+  return end;
 }
 const weekLabels=["D","S","T","Q","Q","S","S"]
 // The iOS bridge accepts a number for system font size. A CSS font
@@ -214,10 +212,10 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
         const value=data.today.values[m.slot];
         const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
         const excess=extraLap(value,m.goal);
-        drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
-        const end=Math.PI*(.75+1.5*ratio),side=stroke*.60;
+        const end=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
+        const side=stroke*.60;
         const x=w/2+r*Math.cos(end),y=cy+r*Math.sin(end);
-        ctx.drawImage({systemName:m.symbol,tintColor:excess===1?"#FFFFFF":ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
+        ctx.drawImage({systemName:m.symbol,tintColor:excess>0?"#FFFFFF":ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
       });
     }
     return;
