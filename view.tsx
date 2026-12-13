@@ -92,6 +92,10 @@ export function compactLayout(w:number,h:number){
   const diameter=fittedDiameter*.96,cy=top+diameter*compactExtent;
   return {scale:s,pad,contentW,top,bottom,letterY,dayRadius,miniY,miniDiameter,diameter,cy};
 }
+// Measured shortfall of compact goal ink on iPhone in 1.5.32 (164 pt, 3x).
+// Apply in widget coordinates independently of the host's baseline convention.
+const goalDropPixels={stepCount:16,activeEnergyBurned:13,sleepAnalysis:15} as const;
+const referenceDiameter=compactLayout(164,164).diameter;
 export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number){
   const start=Math.PI*.75,sweep=Math.PI*1.5,end=start+ratio*sweep;
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
@@ -233,7 +237,8 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
         const steps=m.type==="stepCount";
         const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
         const width=steps?2*r*Math.SQRT1_2-stroke-3*s:goalWidth;
-        label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2,diameter*.055,m.color,"center",700,width,"bottom");
+        const drop=goalDropPixels[m.type]*diameter/(3*referenceDiameter);
+        label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
         const excess=extraLap(value,m.goal);
         const end=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
         const side=stroke*.60;
