@@ -110,20 +110,22 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
   const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
   const width=widths.reduce((a,b)=>a+b,0);
-  const {angle,end,fit,cap,direction}=arcLabelPlacement(r,stroke,ratio,width);
+  // Position the total against the visible lap. The completed first lap
+  // remains bright under any label placed just beyond the extra arc.
+  const {angle,end,fit,cap,direction}=arcLabelPlacement(r,stroke,excess||ratio,width);
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
     const char=chars[i],advance=widths[i]*fit,a=angle+direction*(offset+advance/2)/r;
     offset+=advance;
     if(char===" ")continue;
     const half=advance/(2*r),edge=end+cap;
-    const onFill=ratio>0&&a+half<=edge;
+    const onFill=excess>0||(ratio>0&&a+half<=edge);
     const crosses=ratio>0&&a-half<edge&&!onFill;
     ctx.save();ctx.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));ctx.rotate(a+direction*Math.PI/2);ctx.scale(fit,fit);
     // One low-opacity pass, less than half a point at typical 2x2 sizes.
     ctx.fillStyle=onFill?"rgba(0,0,0,0.23)":"rgba(0,0,0,0.39)";
     ctx.fillText(char,0,size*.046);
-    const dark=excess>0&&a-half<Math.PI*(.75+1.5*excess)
+    const dark=excess>0&&a+half<=end;
     if(crosses||dark){
       ctx.fillStyle="#101010";
       const outline=size*.070;

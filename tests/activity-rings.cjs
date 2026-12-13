@@ -270,6 +270,10 @@ function run(host={}){
       ["partial",[400,5000,390]],
       ["tiny",[1,2,1]],
       ["missing",[null,null,null]],
+      ["goal",[800,10000,480]],
+      ["just-over",[801,10001,493]],
+      ["room",[1400,17500,840]],
+      ["next-short",[1601,20001,973]],
       ["two-laps",[1600,20000,960]],
       ["large-values",[150000,123456789,98765]],
     ]){
@@ -296,6 +300,16 @@ function run(host={}){
           if(m.e&&x===0&&y===0){
             const r=Math.hypot(xx-w/2,yy-g.cy),idx=Math.round((.434-r/g.diameter)/.10);
             assert(idx>=0&&idx<3&&Math.abs(r-g.diameter*(.434-idx*.10))<1e-5);
+            if(["goal","just-over","room","next-short","two-laps"].includes(name)){
+              const metric=model.metrics[idx],value=data[metric.slot];
+              const fraction=(value%metric.goal)/metric.goal||1;
+              const start=Math.PI*.75,end=start+fraction*1.5*Math.PI;
+              let a=Math.atan2(yy-g.cy,xx-w/2);
+              if(a<start-.25)a+=2*Math.PI;
+              const outside=name==="just-over"||name==="next-short";
+              assert(outside?a-width/(2*r)>end:a+width/(2*r)<end,name+" "+metric.name);
+              assert.equal(t.fillStyle.toUpperCase(),outside||name==="goal"?"#101010":"#FFFFFF");
+            }
             glyphs[idx].push(ch);fills.push(t.fillStyle.toUpperCase());
           }
           return t.fillText(ch,x,y)
