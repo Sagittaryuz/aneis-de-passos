@@ -273,11 +273,14 @@ function run(host={}){
       ["goal",[800,10000,480]],
       ["just-over",[801,10001,493]],
       ["room",[1400,17500,840]],
+      ["mixed",[801,17500,493]],
+      ["mixed-reverse",[1400,10001,840]],
       ["next-short",[1601,20001,973]],
       ["two-laps",[1600,20000,960]],
       ["large-values",[150000,123456789,98765]],
     ]){
       const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[],days=[],miniCenters=[];
+      const outsideBoxes=[],firstInk=[Infinity,Infinity,Infinity];
       const paint=new Proxy(ctx,{get(t,k){
         if(k==="arc")return (x,y,r,from,to)=>{
           if(y===g.miniY&&from===-Math.PI/2&&r===g.miniDiameter*.434)miniCenters.push(x);
@@ -294,21 +297,35 @@ function run(host={}){
         if(k==="fillText")return (ch,x,y)=>{
           const m=t.getTransform(),xx=m.a*x+m.c*y+m.e,yy=m.b*x+m.d*y+m.f;
           const txt=t.measureText(ch),width=txt.width*Math.hypot(m.a,m.b);
-          assert(xx-width/2>=0&&xx+width/2<=w&&yy>=0&&yy<=h, "glyph cropped");
+          const outside=t.textAlign==="left"&&m.e&&ch.length>1;
+          const left=outside?xx:xx-width/2;
+          assert(left>=0&&left+width<=w&&yy>=0&&yy<=h, "glyph cropped");
           if(!m.e&&/^[DSTQ]$/.test(ch))days.push(ch);
           if(m.e&&/^rgba\(/.test(t.fillStyle))shadows.push(Math.hypot(x,y));
           if(m.e&&x===0&&y===0){
-            const r=Math.hypot(xx-w/2,yy-g.cy),idx=Math.round((.434-r/g.diameter)/.10);
+            const r=outside?(yy-g.cy)*Math.SQRT2:Math.hypot(xx-w/2,yy-g.cy),idx=Math.round((.434-r/g.diameter)/.10);
             assert(idx>=0&&idx<3&&Math.abs(r-g.diameter*(.434-idx*.10))<1e-5);
-            if(["goal","just-over","room","next-short","two-laps"].includes(name)){
-              const metric=model.metrics[idx],value=data[metric.slot];
+            const metric=model.metrics[idx],value=data[metric.slot];
+            if(outside){
+              assert(value>metric.goal);
+              assert(Math.abs(xx-(w/2-r*Math.SQRT1_2+stroke*.68))<1e-5);
+              assert(xx+width<=w/2+r*Math.SQRT1_2-stroke*.68+1e-5);
+              const top=yy-m.d*txt.actualBoundingBoxAscent,bottom=yy+m.d*txt.actualBoundingBoxDescent;
+              assert(top>0&&bottom<h);
+              assert(outsideBoxes.every(b=>bottom<b.top||top>b.bottom));
+              outsideBoxes.push({top,bottom});
+              assert.equal(t.fillStyle.toUpperCase(),"#FFFFFF");
+              glyphs[idx].push(ch.replace(/ /g,""));fills.push(t.fillStyle.toUpperCase());
+              return t.fillText(ch,x,y);
+            }
+            if(value>metric.goal){
               const fraction=(value%metric.goal)/metric.goal||1;
               const start=Math.PI*.75,end=start+fraction*1.5*Math.PI;
               let a=Math.atan2(yy-g.cy,xx-w/2);
               if(a<start-.25)a+=2*Math.PI;
-              const outside=name==="just-over"||name==="next-short";
-              assert(outside?a-width/(2*r)>end:a+width/(2*r)<end,name+" "+metric.name);
-              assert.equal(t.fillStyle.toUpperCase(),outside||name==="goal"?"#101010":"#FFFFFF");
+              firstInk[idx]=Math.min(firstInk[idx],(a-start)*r-width/2);
+              assert(a+width/(2*r)<end,name+" "+metric.name);
+              assert.equal(t.fillStyle.toUpperCase(),"#FFFFFF");
             }
             glyphs[idx].push(ch);fills.push(t.fillStyle.toUpperCase());
           }
@@ -321,6 +338,9 @@ function run(host={}){
       view.drawCard(paint,w,h,actual,false);
       const wanted=model.metrics.map(m=>data[m.slot]===null?"–":model.metricValue(m,data[m.slot]).replace(/ /g,"").toUpperCase());
       assert.deepEqual(glyphs.map(z=>z.join("")),Array.from(wanted));
+      if(["just-over","next-short"].includes(name))assert.equal(outsideBoxes.length,3);
+      if(["room","two-laps","goal","filled"].includes(name))assert.equal(outsideBoxes.length,0);
+      for(const distance of firstInk.filter(Number.isFinite))assert(Math.abs(distance-.16*stroke)<.08*stroke,"anchored at origin");
       assert.deepEqual(icons,["moon.fill","figure.walk","flame.fill"]);
       assert.deepEqual(days,Array.from("DSTQQSS").flatMap(day=>Array(5).fill(day)));
       const weekX=[...new Set(miniCenters)];

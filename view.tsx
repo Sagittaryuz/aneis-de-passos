@@ -110,22 +110,38 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
   const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
   const width=widths.reduce((a,b)=>a+b,0);
-  // Position the total against the visible lap. The completed first lap
-  // remains bright under any label placed just beyond the extra arc.
-  const {angle,end,fit,cap,direction}=arcLabelPlacement(r,stroke,excess||ratio,width);
+  const {fit,cap,end,angle:normalAngle}=arcLabelPlacement(r,stroke,ratio,width);
+  const start=Math.PI*.75,margin=stroke*.16;
+  let angle=normalAngle;
+  if(excess>0){
+    // Anchor at the open ring's left origin, reserving the rounded tip.
+    if(width*fit+margin+stroke*.5>r*Math.PI*1.5*excess){
+      const offset=r*Math.SQRT1_2,space=offset-stroke*.68;
+      const total=chars.join(""),scale=Math.min(1,2*space/Math.max(width,ctx.measureText(total).width));
+      ctx.translate(cx-space,cy+offset);ctx.scale(scale,scale);
+      ctx.textAlign="left";ctx.fillStyle="rgba(0,0,0,0.39)";
+      ctx.fillText(total,0,size*.046);
+      ctx.fillStyle="#FFFFFF";
+      boldInk(ctx,total,0,0,size);
+      ctx.restore();
+      return;
+    }
+    angle=start+(margin+width*fit/2)/r;
+  }
+  const direction=Math.sin(angle)>0?-1:1;
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
     const char=chars[i],advance=widths[i]*fit,a=angle+direction*(offset+advance/2)/r;
     offset+=advance;
     if(char===" ")continue;
     const half=advance/(2*r),edge=end+cap;
-    const onFill=excess>0||(ratio>0&&a+half<=edge);
+    const onFill=ratio>0&&a+half<=edge;
     const crosses=ratio>0&&a-half<edge&&!onFill;
     ctx.save();ctx.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));ctx.rotate(a+direction*Math.PI/2);ctx.scale(fit,fit);
     // One low-opacity pass, less than half a point at typical 2x2 sizes.
     ctx.fillStyle=onFill?"rgba(0,0,0,0.23)":"rgba(0,0,0,0.39)";
     ctx.fillText(char,0,size*.046);
-    const dark=excess>0&&a+half<=end;
+    const dark=excess>0;
     if(crosses||dark){
       ctx.fillStyle="#101010";
       const outline=size*.070;
