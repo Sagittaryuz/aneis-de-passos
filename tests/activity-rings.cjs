@@ -162,46 +162,68 @@ function run(host={}){
    let arcs,points;
    const ctx={save(){},restore(){},beginPath(){arcs=[];points=[]},closePath(){},
     drawImage(i){symbols.push(i.systemName)},arc(x,y,r,from,to){arcs.push({r,from,to})},
-    lineTo(x,y){points.push([x-100,y-100])},
+    moveTo(x,y){this.lineTo(x,y)},lineTo(x,y){points.push([x-100,y-100])},
     fill(){if(points.length)tips.push({points,color:this.fillStyle})},
     stroke(){strokes.push({r:arcs[0].r,from:arcs[0].from,to:arcs.at(-1).to,color:this.strokeStyle,width:this.lineWidth})}};
    view.drawRings(ctx,values,100,100,diameter,icons,false,compact);
    assert.equal(symbols.length,icons?3:0);
-   const partial=pct>1&&pct%1!==0;
-   assert.equal(tips.length,partial?3:0);
+   assert.equal(tips.length>0,pct>1);
    model.metrics.forEach((m,i)=>{
     const r=diameter*(.434-i*(compact?.10:.126)),lines=strokes.filter(a=>a.r===r);
-    const dark='#'+m.color.slice(1).replace(/../g,p=>Math.round(parseInt(p,16)*.52).toString(16).padStart(2,'0'));
-    assert.equal(lines.length,pct>1&&!partial?3:2);
+    assert.equal(lines.length,2);
     assert.equal(lines[1].color,m.color);
-    if(lines.length===3)assert.equal(lines[2].color,dark);
     lines.forEach((a,j)=>{
      assert.equal(a.from,start);assert(Math.abs(a.to-start-sweep*(j===1?Math.min(1,pct):1))<1e-10);
      assert.equal(a.width,diameter*(compact?.08:.106));
     });
-    if(!partial)return;
-    const {points,color}=tips[i];assert.equal(color,dark);
-    const angles=points.map(([x,y])=>Math.atan2(y,x)-start).map(v=>v< -1e-9?v+2*Math.PI:v);
-    const tip=sweep*(pct%1);
-    assert(Math.abs(Math.max(...angles)-tip)<1e-9&&Math.min(...angles)>=-1e-9);
-    assert(angles[7]>angles[3]&&angles[7]>angles[11]);
+    if(pct<=1)return;
+    const half=lines[1].width/2,end=start+sweep*(pct%1||1);
+    const shadows=tips.filter(({points})=>Math.abs(Math.hypot(...points[0])-r)<half);
+    assert(shadows.length>1);
+    for(const {points,color} of shadows){
+     assert.match(color,/^rgba\(0,0,0,0\./);
+     const edge=points.slice(0,points.length/2+1);
+     const delta=edge.map(([x,y])=>Math.atan2(y*Math.cos(end)-x*Math.sin(end),x*Math.cos(end)+y*Math.sin(end)));
+     assert(Math.abs(Math.max(...delta))<1e-9,'tip ends exactly at progress');
+     assert(delta[0]<delta[(edge.length-1)/2]&&delta.at(-1)<0);
+     for(const point of points)assert(Math.abs(Math.hypot(...point)-r)<half);
+    }
    });
   }
-  // Sample actual sleep pixels across the cap and past the measured end.
-  for(const minutes of [480,493,600,960,1080,1440]){
-   const ctx=createCanvas(600,600).getContext('2d'),scale=600/diameter;
+  // Compare every changed pixel with the original full ring, including the open end.
+  function pixels(fraction){
+   const ctx=createCanvas(600,600).getContext('2d'),scale=600/diameter,values=[];
    ctx.scale(scale,scale);ctx.drawImage=()=>{};
-   view.drawRings(ctx,[null,null,minutes],diameter/2,diameter/2,diameter,icons,false,compact);
-   const r=600*.434,half=600*(compact?.04:.053);
-   const red=(a,radius=r)=>ctx.getImageData(300+radius*Math.cos(start+a),300+radius*Math.sin(start+a),1,1).data[0];
-   if(minutes%480===0){assert.equal(red(sweep/2),minutes===480?247:128);continue}
-   const open=icons||compact;
-   assert.equal(red(-half*.65/r),open?128:247,'only open rings have a dark starting cap');
-   const end=sweep*(minutes%480)/480,inside=end-Math.min(end,half/r)*.23;
-   assert.equal(red(inside),128);
-   assert.equal(red(inside,r+.85*half),247);
-   assert.equal(red(end+.04),247);
-   assert.equal(red(sweep*.75),247);
+   for(const m of model.metrics)values[m.slot]=fraction*m.goal;
+   view.drawRings(ctx,values,diameter/2,diameter/2,diameter,icons,false,compact);
+   return ctx.getImageData(0,0,600,600).data;
+  }
+  const base=pixels(1);
+  for(const pct of [1.00001,493/480,1.125,1.75,1.999,2,2.25]){
+   const data=pixels(pct),end=start+sweep*(pct%1||1),half=600*(compact?.04:.053);
+   let changed=0;
+   for(let k=0;k<data.length;k+=4){
+    if(data[k]===base[k]&&data[k+1]===base[k+1]&&data[k+2]===base[k+2]&&data[k+3]===base[k+3])continue;
+    changed++;
+    assert(base[k+3]>0,'shadow outside ring');
+    const x=(k/4)%600-299.5,y=Math.floor(k/2400)-299.5;
+    assert(model.metrics.some((_,i)=>{
+     const r=600*(.434-i*(compact?.10:.126));
+     return Math.abs(Math.hypot(x,y)-r)<=half+1&&Math.hypot(x-r*Math.cos(end),y-r*Math.sin(end))<2*half;
+    }),'only contact shadow changes');
+   }
+   assert(changed>0);
+   model.metrics.forEach((m,i)=>{
+    const r=600*(.434-i*(compact?.10:.126));
+    const read=offset=>{
+     const a=end+offset*half/r,k=4*(Math.floor(300+r*Math.cos(a))+600*Math.floor(300+r*Math.sin(a)));
+     return Array.from(data.slice(k,k+3));
+    };
+    const rgb=m.color.slice(1).match(/../g).map(h=>parseInt(h,16));
+    assert.deepEqual(read(-.25),rgb,'exact original color on the upper lap');
+    const sum=a=>a.reduce((x,y)=>x+y,0);
+    assert(sum(read(.1))<sum(read(.45))&&sum(read(.45))<sum(rgb),'shadow fades away from tip');
+   });
   }
  }
  const badges=['#F7114E','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#38E7E4']
