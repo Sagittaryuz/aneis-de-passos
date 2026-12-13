@@ -26,7 +26,7 @@ function run(host={}){
  const ink=run().load('view').weekdayInk
  assert.equal(ink(0,false,'#fff'),'#F7114E')
  assert.equal(ink(6,false,'#fff'),'#63ADFF')
- for(let i=0;i<7;i++)assert.equal(ink(i,true,'#fff'),'#1E1E1E')
+ for(let i=0;i<7;i++)assert.equal(ink(i,true,'#fff'),i===0||i===6?'#FFFFFF':'#1E1E1E')
  for(let i=1;i<6;i++)assert.equal(ink(i,false,'#abc'),'#abc')
  const now=new Date(2026,10,21,18,42),queries=[]
  const samples={stepCount:['count',7542],activeEnergyBurned:['kcal',310]}
@@ -154,6 +154,34 @@ function run(host={}){
  assert.equal(+model.nextRefresh(now,false),+now+15*60000)
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
+ for(const [diameter,icons,compact] of [[14,false,false],[108,false,true],[145,true,false]]){
+  const start=icons||compact?.75*Math.PI:-Math.PI/2,sweep=icons||compact?1.5*Math.PI:2*Math.PI;
+  for(const pct of [0.99999,1,1.00001,1.25,2,2.25,3,3.6]){
+   const strokes=[],values=[],symbols=[];
+   for(const m of model.metrics)values[m.slot]=pct*m.goal;
+   let arc;
+   const ctx={save(){},restore(){},beginPath(){},fill(){},drawImage(i){symbols.push(i.systemName)},
+    arc(x,y,r,from,to){arc={r,from,to}},stroke(){strokes.push({...arc,color:this.strokeStyle,width:this.lineWidth,cap:this.lineCap})}};
+   view.drawRings(ctx,values,100,100,diameter,icons,false,compact);
+   assert.equal(symbols.length,icons?3:0);
+   model.metrics.forEach((m,i)=>{
+    const r=diameter*(.434-i*(compact?.10:.126)),arcs=strokes.filter(a=>a.r===r);
+    const turns=[1,Math.min(1,pct)];
+    if(pct>=2)turns.push(1);
+    if(pct>1&&pct%1)turns.push(pct%1);
+    assert.equal(arcs.length,turns.length);
+    assert.equal(arcs[1].color,m.color);
+    arcs.forEach((a,j)=>{
+     assert.equal(a.from,start);assert(Math.abs(a.to-start-sweep*turns[j])<1e-10);
+     assert.equal(a.width,diameter*(compact?.08:.106));
+     if(j<2)return;
+     assert.equal(a.cap,turns[j]===1?'round':'butt');
+     assert.notEqual(a.color,arcs[j-1].color);
+     for(const k of [1,3,5])assert(parseInt(a.color.slice(k,k+2),16)<=Math.ceil(.52*parseInt(m.color.slice(k,k+2),16)));
+    });
+   });
+  }
+ }
  const badges=['#F7114E','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#0A84FF']
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]])for(let day=0;day<7;day++){
   const ctx=createCanvas(w,h).getContext('2d'),fills=[],letters=[];
@@ -176,7 +204,7 @@ function run(host={}){
   },set(t,k,value){t[k]=value;return true}});
   view.drawCard(spy,w,h,{...v,today:v.week[day]},w>200);
   assert.equal(letters.length,7);
-  assert.deepEqual(letters.filter(l=>l.color==='#1E1E1E'),[letters[day]]);
+  assert.equal(letters[day].color,day===0||day===6?'#FFFFFF':'#1E1E1E');
   const circles=fills.filter(f=>Math.abs(f.y-letters[day].y)<1);
   assert.equal(circles.length,1);
   assert.equal(circles[0].color,badges[day]);
@@ -212,6 +240,7 @@ function run(host={}){
       ["partial",[400,5000,390]],
       ["tiny",[1,2,1]],
       ["missing",[null,null,null]],
+      ["two-laps",[1600,20000,960]],
       ["large-values",[150000,123456789,98765]],
     ]){
       const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[],days=[],miniCenters=[];

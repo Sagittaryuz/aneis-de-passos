@@ -9,6 +9,11 @@ function marketBackground(){
   if(backgroundImage===undefined){try{backgroundImage=UIImage.fromBase64String(assetsBackground)||null}catch{backgroundImage=null}}
   return backgroundImage
 }
+// Only the last completed lap and the current arc can be visible.
+function lapColor(color:string,lap:number){
+  const factor=lap%2===0?.52:.33
+  return "#"+color.slice(1).replace(/../g,pair=>Math.round(parseInt(pair,16)*factor).toString(16).padStart(2,"0"))
+}
 export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false,arcLabels=false){
   const open=showIcons||arcLabels;
   const first=open?Math.PI*.75:-Math.PI/2,sweep=open?Math.PI*1.5:Math.PI*2;
@@ -24,6 +29,18 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
     if(ratio>0){ctx.beginPath();ctx.arc(cx,cy,radius,first,end);ctx.stroke()}
     const x=cx+radius*Math.cos(first),y=cy+radius*Math.sin(first)
     ctx.fillStyle=m.color;ctx.beginPath();ctx.arc(x,y,stroke/2,0,2*Math.PI);ctx.fill()
+    const value=values[m.slot]
+    if(value!==null&&value>m.goal){
+      const completed=Math.floor(value/m.goal),remaining=(value%m.goal)/m.goal
+      const lap=(n:number,fraction:number)=>{
+        ctx.strokeStyle=lapColor(m.color,n)
+        // Flat partial caps avoid turning a tiny surplus into a full dot.
+        ctx.lineCap=fraction===1?"round":"butt"
+        ctx.beginPath();ctx.arc(cx,cy,radius,first,first+sweep*fraction);ctx.stroke()
+      }
+      if(completed>=2)lap(completed,1)
+      if(remaining>0)lap(completed+1,remaining)
+    }
     if(showIcons){
       const side=stroke*.65
       ctx.drawImage({systemName:m.symbol,tintColor:"white"},x-side/2,y-side/2,side,side)
@@ -69,7 +86,7 @@ function boldInk(ctx:any,t:string,x:number,y:number,size:number){
   ctx.fillText(t,x,y-d);ctx.fillText(t,x,y+d);
   ctx.fillText(t,x,y);
 }
-export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,stroke:number,ratio:number){
+export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,stroke:number,ratio:number,excess=0){
   const chars=Array.from(text.toLocaleUpperCase("pt-BR"));
   const size=stroke*.79;
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
@@ -88,12 +105,13 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
     // One low-opacity pass, less than half a point at typical 2x2 sizes.
     ctx.fillStyle=onFill?"rgba(0,0,0,0.23)":"rgba(0,0,0,0.39)";
     ctx.fillText(char,0,size*.046);
-    if(crosses){
+    const dark=excess>0&&a-half<Math.PI*(.75+1.5*excess)
+    if(crosses||dark){
       ctx.fillStyle="#101010";
       const outline=size*.070;
       for(const [dx,dy] of [[-outline,0],[outline,0],[0,-outline],[0,outline]])ctx.fillText(char,dx,dy);
     }
-    ctx.fillStyle=onFill?"#101010":"#FFFFFF";
+    ctx.fillStyle=onFill&&!dark?"#101010":"#FFFFFF";
     boldInk(ctx,char,0,0,size);
     ctx.restore();
   }
@@ -144,7 +162,7 @@ function weekdayCircle(index:number){
   return index===0?"#F7114E":index===6?"#0A84FF":"#FFFFFF";
 }
 export function weekdayInk(index:number,active:boolean,standard:string){
-  if(active)return backgroundColor;
+  if(active)return index===0||index===6?"#FFFFFF":backgroundColor;
   if(index===0)return "#F7114E";
   if(index===6)return "#63ADFF";
   return standard;
@@ -165,10 +183,11 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
       metrics.forEach((m,i)=>{
         const value=data.today.values[m.slot];
         const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
-        drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio);
+        const excess=value===null?0:progress(value-m.goal,m.goal);
+        drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
         const end=Math.PI*(.75+1.5*ratio),side=stroke*.60;
         const x=w/2+r*Math.cos(end),y=cy+r*Math.sin(end);
-        ctx.drawImage({systemName:m.symbol,tintColor:ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
+        ctx.drawImage({systemName:m.symbol,tintColor:excess===1?"#FFFFFF":ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
       });
     }
     return;
