@@ -156,30 +156,50 @@ function run(host={}){
  const {createCanvas}=require('@napi-rs/canvas')
  for(const [diameter,icons,compact] of [[14,false,false],[108,false,true],[145,true,false]]){
   const start=icons||compact?.75*Math.PI:-Math.PI/2,sweep=icons||compact?1.5*Math.PI:2*Math.PI;
-  for(const pct of [0.99999,1,1.00001,1.25,2,2.25,3,3.6]){
-   const strokes=[],values=[],symbols=[];
-   for(const m of model.metrics)values[m.slot]=pct*m.goal;
-   let arc;
-   const ctx={save(){},restore(){},beginPath(){},fill(){},drawImage(i){symbols.push(i.systemName)},
-    arc(x,y,r,from,to){arc={r,from,to}},stroke(){strokes.push({...arc,color:this.strokeStyle,width:this.lineWidth,cap:this.lineCap})}};
+  for(const pct of [.99999,1,1.00001,493/480,1.25,2,2.25,3,3.6]){
+   const values=[],symbols=[],strokes=[],tips=[];
+   for(const m of model.metrics)values[m.slot]=m.goal*pct;
+   let arcs,points;
+   const ctx={save(){},restore(){},beginPath(){arcs=[];points=[]},closePath(){},
+    drawImage(i){symbols.push(i.systemName)},arc(x,y,r,from,to){arcs.push({r,from,to})},
+    lineTo(x,y){points.push([x-100,y-100])},
+    fill(){if(points.length)tips.push({points,color:this.fillStyle})},
+    stroke(){strokes.push({r:arcs[0].r,from:arcs[0].from,to:arcs.at(-1).to,color:this.strokeStyle,width:this.lineWidth})}};
    view.drawRings(ctx,values,100,100,diameter,icons,false,compact);
    assert.equal(symbols.length,icons?3:0);
+   const partial=pct>1&&pct%1!==0;
+   assert.equal(tips.length,partial?3:0);
    model.metrics.forEach((m,i)=>{
-    const r=diameter*(.434-i*(compact?.10:.126)),arcs=strokes.filter(a=>a.r===r);
-    const turns=[1,Math.min(1,pct)];
-    if(pct>=2)turns.push(1);
-    if(pct>1&&pct%1)turns.push(pct%1);
-    assert.equal(arcs.length,turns.length);
-    assert.equal(arcs[1].color,m.color);
-    arcs.forEach((a,j)=>{
-     assert.equal(a.from,start);assert(Math.abs(a.to-start-sweep*turns[j])<1e-10);
+    const r=diameter*(.434-i*(compact?.10:.126)),lines=strokes.filter(a=>a.r===r);
+    const dark='#'+m.color.slice(1).replace(/../g,p=>Math.round(parseInt(p,16)*.52).toString(16).padStart(2,'0'));
+    assert.equal(lines.length,pct>1&&!partial?3:2);
+    assert.equal(lines[1].color,m.color);
+    if(lines.length===3)assert.equal(lines[2].color,dark);
+    lines.forEach((a,j)=>{
+     assert.equal(a.from,start);assert(Math.abs(a.to-start-sweep*(j===1?Math.min(1,pct):1))<1e-10);
      assert.equal(a.width,diameter*(compact?.08:.106));
-     if(j<2)return;
-     assert.equal(a.cap,turns[j]===1?'round':'butt');
-     assert.notEqual(a.color,arcs[j-1].color);
-     for(const k of [1,3,5])assert(parseInt(a.color.slice(k,k+2),16)<=Math.ceil(.52*parseInt(m.color.slice(k,k+2),16)));
     });
+    if(!partial)return;
+    const {points,color}=tips[i];assert.equal(color,dark);
+    const angles=points.map(([x,y])=>Math.atan2(y,x)-start).map(v=>v< -1e-9?v+2*Math.PI:v);
+    const tip=sweep*(pct%1);
+    assert(Math.abs(Math.max(...angles)-tip)<1e-9&&Math.min(...angles)>=-1e-9);
+    assert(angles[7]>angles[3]&&angles[7]>angles[11]);
    });
+  }
+  // Sample actual sleep pixels across the cap and past the measured end.
+  for(const minutes of [480,493,600,960,1080,1440]){
+   const ctx=createCanvas(600,600).getContext('2d'),scale=600/diameter;
+   ctx.scale(scale,scale);ctx.drawImage=()=>{};
+   view.drawRings(ctx,[null,null,minutes],diameter/2,diameter/2,diameter,icons,false,compact);
+   const r=600*.434,half=600*(compact?.04:.053);
+   const red=(a,radius=r)=>ctx.getImageData(300+radius*Math.cos(start+a),300+radius*Math.sin(start+a),1,1).data[0];
+   if(minutes%480===0){assert.equal(red(sweep/2),minutes===480?247:128);continue}
+   const end=sweep*(minutes%480)/480,inside=end-Math.min(end,half/r)*.23;
+   assert.equal(red(inside),128);
+   assert.equal(red(inside,r+.85*half),247);
+   assert.equal(red(end+.04),247);
+   assert.equal(red(sweep*.75),247);
   }
  }
  const badges=['#F7114E','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#0A84FF']
@@ -338,7 +358,7 @@ function run(host={}){
   const mini=arcs.filter(a=>Math.abs(a.y-(geometry.edgeY+22*geometry.scale))<1e-7);
   for(let i=0;i<7;i++){
     const x=geometry.pad+(i+.5)*geometry.contentW/7;
-    assert.equal(mini.filter(a=>Math.abs(a.x-x)<1e-7&&a.from===-Math.PI/2&&a.to-a.from===2*Math.PI).length>=3,true);
+    assert.equal(mini.filter(a=>Math.abs(a.x-x)<1e-7&&a.from===-Math.PI/2&&a.to-a.from===Math.PI).length>=3,true);
   }
   assert.equal(arcs.filter(a=>a.y===geometry.edgeY+5.7*geometry.scale&&a.r===5.7*geometry.scale).length,1);
   assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7H30 / 8H","7.542/10.000","400 / 800 KCAL"]);assert.deepEqual(drawn,['moon.fill','figure.walk','flame.fill'])

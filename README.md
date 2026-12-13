@@ -1,4 +1,4 @@
-# Anéis de Passos 1.5.19
+# Anéis de Passos 1.5.20
 
 Importe ou atualize pelo GitHub no Scripting. Abra o script uma vez e permita a leitura do app Saúde. O widget médio ou maior dá mais espaço para o painel. Também funciona no pequeno.
 

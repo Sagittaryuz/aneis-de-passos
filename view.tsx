@@ -9,10 +9,37 @@ function marketBackground(){
   if(backgroundImage===undefined){try{backgroundImage=UIImage.fromBase64String(assetsBackground)||null}catch{backgroundImage=null}}
   return backgroundImage
 }
-// Only the last completed lap and the current arc can be visible.
-function lapColor(color:string,lap:number){
-  const factor=lap%2===0?.52:.33
-  return "#"+color.slice(1).replace(/../g,pair=>Math.round(parseInt(pair,16)*factor).toString(16).padStart(2,"0"))
+// Two connected halves keep a closed mini ring when Canvas normalizes 2π to zero.
+function strokeRing(ctx:any,x:number,y:number,r:number,start:number,span:number){
+  ctx.beginPath()
+  if(span===2*Math.PI){
+    ctx.arc(x,y,r,start,start+Math.PI)
+    ctx.arc(x,y,r,start+Math.PI,start+span)
+  }else ctx.arc(x,y,r,start,start+span)
+  ctx.stroke()
+}
+function extraLap(value:number|null,goal:number){
+  if(value===null||value<=goal)return 0
+  return (value%goal)/goal||1
+}
+function drawExtraLap(ctx:any,cx:number,cy:number,r:number,stroke:number,start:number,span:number,color:string,full:boolean){
+  const dark="#"+color.slice(1).replace(/../g,pair=>Math.round(parseInt(pair,16)*.52).toString(16).padStart(2,"0"))
+  if(full){
+    ctx.strokeStyle=dark
+    strokeRing(ctx,cx,cy,r,start,span)
+    return
+  }
+  // Round the leading edge inside the measured sweep. Compress only the
+  // cap length for short arcs so even a tiny excess cannot add a dot.
+  const half=stroke/2,cap=Math.min(half/r,span),base=start+(span-cap)
+  ctx.fillStyle=dark
+  ctx.beginPath();ctx.arc(cx,cy,r+half,start,base)
+  for(let i=1;i<=16;i++){
+    const t=Math.PI*i/16,angle=base+cap*Math.sin(t),radius=r+half*Math.cos(t)
+    ctx.lineTo(cx+radius*Math.cos(angle),cy+radius*Math.sin(angle))
+  }
+  ctx.arc(cx,cy,r-half,base,start,true)
+  ctx.closePath();ctx.fill()
 }
 export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false,arcLabels=false){
   const open=showIcons||arcLabels;
@@ -22,25 +49,14 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
     const radius=diameter*(outerRadius-i*(arcLabels?.10:.126)),stroke=diameter*(arcLabels?.08:ringHalfStroke*2)
     const ratio=progress(values[m.slot],m.goal)
     ctx.lineWidth=stroke;ctx.lineCap="round";ctx.strokeStyle=m.track
-    ctx.beginPath();ctx.arc(cx,cy,radius,first,first+sweep);ctx.stroke()
+    strokeRing(ctx,cx,cy,radius,first,sweep)
     if(values[m.slot]===null||(!showIcons&&ratio<=0))return
-    const end=first+ratio*sweep
     ctx.strokeStyle=m.color
-    if(ratio>0){ctx.beginPath();ctx.arc(cx,cy,radius,first,end);ctx.stroke()}
+    if(ratio>0)strokeRing(ctx,cx,cy,radius,first,ratio*sweep)
     const x=cx+radius*Math.cos(first),y=cy+radius*Math.sin(first)
     ctx.fillStyle=m.color;ctx.beginPath();ctx.arc(x,y,stroke/2,0,2*Math.PI);ctx.fill()
-    const value=values[m.slot]
-    if(value!==null&&value>m.goal){
-      const completed=Math.floor(value/m.goal),remaining=(value%m.goal)/m.goal
-      const lap=(n:number,fraction:number)=>{
-        ctx.strokeStyle=lapColor(m.color,n)
-        // Flat partial caps avoid turning a tiny surplus into a full dot.
-        ctx.lineCap=fraction===1?"round":"butt"
-        ctx.beginPath();ctx.arc(cx,cy,radius,first,first+sweep*fraction);ctx.stroke()
-      }
-      if(completed>=2)lap(completed,1)
-      if(remaining>0)lap(completed+1,remaining)
-    }
+    const extra=extraLap(values[m.slot],m.goal)
+    if(extra>0)drawExtraLap(ctx,cx,cy,radius,stroke,first,sweep*extra,m.color,extra===1)
     if(showIcons){
       const side=stroke*.65
       ctx.drawImage({systemName:m.symbol,tintColor:"white"},x-side/2,y-side/2,side,side)
@@ -183,7 +199,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
       metrics.forEach((m,i)=>{
         const value=data.today.values[m.slot];
         const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
-        const excess=value===null?0:progress(value-m.goal,m.goal);
+        const excess=extraLap(value,m.goal);
         drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
         const end=Math.PI*(.75+1.5*ratio),side=stroke*.60;
         const x=w/2+r*Math.cos(end),y=cy+r*Math.sin(end);
