@@ -26,9 +26,8 @@ function run(host={}){
  const ink=run().load('view').weekdayInk
  assert.equal(ink(0,false,'#fff'),'#F7114E')
  assert.equal(ink(6,false,'#fff'),'#63ADFF')
- assert.equal(ink(0,true,'#fff'),'#F7114E')
- assert.equal(ink(6,true,'#fff'),'#061637')
- for(let i=1;i<6;i++)assert.equal(ink(i,i===2,'#abc'),'#abc')
+ for(let i=0;i<7;i++)assert.equal(ink(i,true,'#fff'),'#1E1E1E')
+ for(let i=1;i<6;i++)assert.equal(ink(i,false,'#abc'),'#abc')
  const now=new Date(2026,10,21,18,42),queries=[]
  const samples={stepCount:['count',7542],activeEnergyBurned:['kcal',310]}
  const at=(d,h,m=0)=>new Date(2026,10,d,h,m)
@@ -155,12 +154,33 @@ function run(host={}){
  assert.equal(+model.nextRefresh(now,false),+now+15*60000)
  const view=real.load('view.tsx')
  const {createCanvas}=require('@napi-rs/canvas')
- for(const [w,h] of [[164,164],[364,170]]){
+ const badges=['#F7114E','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#0A84FF']
+ for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]])for(let day=0;day<7;day++){
   const ctx=createCanvas(w,h).getContext('2d'),fills=[],letters=[];
-  const spy=new Proxy(ctx,{get(t,k){if(k==='drawImage')return ()=>{};if(k==='fill')return (...a)=>{fills.push(t.fillStyle.toUpperCase());return t.fill(...a)};if(k==='fillText')return (text,...a)=>{if(text==='D')letters.push(t.fillStyle.toUpperCase());return t.fillText(text,...a)};const value=t[k];return typeof value==='function'?value.bind(t):value},set(t,k,value){t[k]=value;return true}});
-  view.drawCard(spy,w,h,{...v,today:v.week[0]},w>200);
-  assert.equal(fills[0],'#FFFFFF','active Sunday badge contrasts with red text');
-  assert(letters.includes('#F7114E'),'active Sunday glyph has requested color');
+  let arc;
+  const spy=new Proxy(ctx,{get(t,k){
+    if(k==='drawImage')return ()=>{};
+    if(k==='arc')return (x,y,...a)=>{arc={x,y};return t.arc(x,y,...a)};
+    if(k==='fill')return (...a)=>{fills.push({...arc,color:t.fillStyle.toUpperCase()});return t.fill(...a)};
+    if(k==='fillText')return (text,x,y,...a)=>{
+      if(/^[DSTQ]$/.test(text)){
+        const m=t.getTransform(),px=m.a*x+m.e,py=m.d*y+m.f;
+        // Bold glyphs are painted in several passes around one anchor.
+        const prev=letters.at(-1);
+        if(!prev||Math.abs(prev.x-px)>w/35)letters.push({x:px,y:py,color:t.fillStyle.toUpperCase()});
+        else assert.equal(t.fillStyle.toUpperCase(),prev.color);
+      }
+      return t.fillText(text,x,y,...a)
+    };
+    const value=t[k];return typeof value==='function'?value.bind(t):value
+  },set(t,k,value){t[k]=value;return true}});
+  view.drawCard(spy,w,h,{...v,today:v.week[day]},w>200);
+  assert.equal(letters.length,7);
+  assert.deepEqual(letters.filter(l=>l.color==='#1E1E1E'),[letters[day]]);
+  const circles=fills.filter(f=>Math.abs(f.y-letters[day].y)<1);
+  assert.equal(circles.length,1);
+  assert.equal(circles[0].color,badges[day]);
+  assert(Math.abs(circles[0].x-letters[day].x)<1);
  }
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]]){
   if(w<=200){
