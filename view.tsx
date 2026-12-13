@@ -22,18 +22,24 @@ function extraLap(value:number|null,goal:number){
   if(value===null||value<=goal)return 0
   return (value%goal)/goal||1
 }
-function drawLapShadow(ctx:any,cx:number,cy:number,r:number,stroke:number,start:number,span:number){
+function drawLapContact(ctx:any,cx:number,cy:number,r:number,stroke:number,start:number,span:number){
   // The complete ring already supplies the exact lap color. Trace only
   // the contact shadow, starting at the measured rounded tip.
   const half=stroke/2,cap=Math.min(half/r,span),base=start+span-cap
   const layers=stroke<4?4:9,steps=stroke<4?8:16
   const edge=Array.from({length:steps+1},(_,i)=>{
     const t=Math.PI*i/steps,bulge=Math.sin(t)
-    return {radius:r+half*.98*Math.cos(t),angle:base+cap*bulge,reach:.70*half/r*bulge}
+    return {radius:r+half*.98*Math.cos(t),angle:base+cap*bulge,bulge}
   })
-  // Nested crescents taper to zero at both edges of the stroke.
-  ctx.fillStyle=layers===4?"rgba(0,0,0,0.11)":"rgba(0,0,0,0.052)"
-  for(let layer=1;layer<=layers;layer++){
+  // Light stays behind the tip. The base darkens ~40% at contact
+  // and returns to the base color a quarter stroke ahead.
+  const lights=layers===4?1:3
+  for(let layer=-lights;layer<=layers;layer++){
+    if(layer===0)continue
+    const reach=layer<0 ? cap*layer/lights : .5*half/r*(.25+.75*layer/layers)
+    ctx.fillStyle=layer<0
+      ? (lights===1?"rgba(255,255,255,0.12)":"rgba(255,255,255,0.043)")
+      : (layers===4?"rgba(0,0,0,0.12)":"rgba(0,0,0,0.056)")
     ctx.beginPath()
     for(let i=0;i<=steps;i++){
       const {radius,angle}=edge[i]
@@ -41,7 +47,7 @@ function drawLapShadow(ctx:any,cx:number,cy:number,r:number,stroke:number,start:
       if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)
     }
     for(let i=steps-1;i>0;i--){
-      const {radius,angle,reach}=edge[i],a=angle+reach*(layer/layers)**2
+      const {radius,angle,bulge}=edge[i],a=angle+reach*bulge
       ctx.lineTo(cx+radius*Math.cos(a),cy+radius*Math.sin(a))
     }
     ctx.closePath();ctx.fill()
@@ -62,7 +68,7 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
     const x=cx+radius*Math.cos(first),y=cy+radius*Math.sin(first)
     ctx.fillStyle=m.color;ctx.beginPath();ctx.arc(x,y,stroke/2,0,2*Math.PI);ctx.fill()
     const extra=extraLap(values[m.slot],m.goal)
-    if(extra>0)drawLapShadow(ctx,cx,cy,radius,stroke,first,sweep*extra)
+    if(extra>0)drawLapContact(ctx,cx,cy,radius,stroke,first,sweep*extra)
     if(showIcons){
       const side=stroke*.65
       ctx.drawImage({systemName:m.symbol,tintColor:"white"},x-side/2,y-side/2,side,side)

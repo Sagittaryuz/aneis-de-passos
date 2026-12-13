@@ -181,7 +181,7 @@ function run(host={}){
     const shadows=tips.filter(({points})=>Math.abs(Math.hypot(...points[0])-r)<half);
     assert(shadows.length>1);
     for(const {points,color} of shadows){
-     assert.match(color,/^rgba\(0,0,0,0\./);
+     assert.match(color,/^rgba\((0,0,0|255,255,255),0\./);
      const edge=points.slice(0,points.length/2+1);
      const delta=edge.map(([x,y])=>Math.atan2(y*Math.cos(end)-x*Math.sin(end),x*Math.cos(end)+y*Math.sin(end)));
      assert(Math.abs(Math.max(...delta))<1e-9,'tip ends exactly at progress');
@@ -220,9 +220,13 @@ function run(host={}){
      return Array.from(data.slice(k,k+3));
     };
     const rgb=m.color.slice(1).match(/../g).map(h=>parseInt(h,16));
-    assert.deepEqual(read(-.25),rgb,'exact original color on the upper lap');
+    if(pct>=1.125)assert.deepEqual(read(-1.1),rgb,'original color behind tip');
     const sum=a=>a.reduce((x,y)=>x+y,0);
-    assert(sum(read(.1))<sum(read(.45))&&sum(read(.45))<sum(rgb),'shadow fades away from tip');
+    if(pct>=493/480)assert(sum(read(-.12))>sum(rgb),'light on upper tip');
+    const contact=sum(read(.1))/sum(rgb);
+    assert(contact>.54&&contact<.68,'contact darkens by about 40%');
+    assert(sum(read(.1))<sum(read(.35))&&sum(read(.35))<sum(rgb),'shadow fades away from tip');
+    assert.deepEqual(read(.56),rgb,'base restored ahead of tip');
    });
   }
  }

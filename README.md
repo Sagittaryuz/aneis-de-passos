@@ -1,6 +1,6 @@
-# Anéis de Passos 1.5.26
+# Anéis de Passos 1.5.27
 
-A volta adicional mantém a cor original de cada aro. Uma sombra suave sob a ponta arredondada indica onde termina o progresso excedente.
+A volta adicional mantém a cor original de cada aro. O realce na ponta arredondada e a sombra de contato logo à frente separam as voltas sem escurecer o aro inteiro.
 
 Importe ou atualize pelo GitHub no Scripting. Abra o script uma vez e permita a leitura do app Saúde. O widget médio ou maior dá mais espaço para o painel. Também funciona no pequeno.
 
