@@ -316,12 +316,18 @@ function run(host={}){
     const gap=g.miniY-g.miniDiameter*.487-(g.cy+g.diameter*bottomExtent);
     assert(Math.abs(gap-(2.2*g.scale+.04*before*(extent+bottomExtent)))<1e-7);
     // Measure actual bold ink, including the scale applied for long goals.
-    for(const goals of [[10000,800,480],[1234567,12345,797]]){
-      const app=run(),activity=app.load('activity'),card=app.load('view');
+    for(const mode of ['middle','alphabetic','width'])for(const goals of [[10000,800,480],[1234567,12345,797]]){
+      const size={width:w,height:h},app=run({sdk:{Widget:{family:'systemSmall',displaySize:size,present:node=>app.events.push(node)}}});
+      const activity=app.load('activity');
       activity.metrics.forEach((m,i)=>m.goal=goals[i]);
       const ctx=createCanvas(w,h).getContext('2d'),bounds=[[],[],[]];
       const paint=new Proxy(ctx,{get(t,k){
         if(k==='drawImage')return ()=>{};
+        if(k==='measureText'&&mode!=='middle')return text=>{
+          if(mode==='width')return {width:t.measureText(text).width};
+          t.save();t.textBaseline='alphabetic';const measured=t.measureText(text);t.restore();
+          return measured;
+        };
         if(k==='fillText')return (text,x,y)=>{
           const i=activity.metrics.findIndex(m=>activity.metricValue(m,m.goal).toUpperCase()+(m.type==='stepCount'?' PASSOS':'')===text);
           if(i>=0){
@@ -335,7 +341,10 @@ function run(host={}){
         };
         return typeof t[k]==='function'?t[k].bind(t):t[k];
       },set(t,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
-      card.drawCard(paint,w,h,v,false);
+      app.load('cache.ts').readPersistent=async()=>({data:v,missing:false});
+      app.load('widget.tsx');await new Promise(resolve=>setImmediate(resolve));
+      const node=app.events[0];
+      node.type(node.props).children[1].props.draw(paint,size);
 
       let lastTop=g.miniY-g.miniDiameter*.487;
       bounds.forEach((passes,i)=>{
@@ -343,8 +352,9 @@ function run(host={}){
         const [l,r,t,b]=[0,1,2,3].map(j=>(j%2?Math.max:Math.min)(...passes.map(p=>p[j])));
         const opening=g.diameter*((i===0?.434:.234)*Math.SQRT1_2-.04);
         assert(l>w/2-opening&&r<w/2+opening&&b<lastTop,'goals clear caps and adjacent rows');
-        assert(Math.abs((l+r)/2-w/2)<.1);
-        assert(Math.abs((t+b)/2-g.cy-g.diameter*(.434-i*.10)*Math.SQRT1_2)<.1);
+        assert(Math.abs((l+r)/2-w/2)<(mode==="width"?.6:.1));
+        const bottom=g.cy+g.diameter*(.434-i*.10)*Math.SQRT1_2+stroke/2;
+        assert(Math.abs(b-bottom)<(mode==='middle'?.01:.75),[mode,w,goals[i],b-bottom].join(' '));
         lastTop=t;
       });
     }

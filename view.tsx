@@ -105,8 +105,9 @@ export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:numb
 }
 // Scripting's Canvas takes a numeric system font. A very short
 // same-color pass adds visual weight without moving the measured glyph.
+const boldOffset=.039;
 function boldInk(ctx:any,t:string,x:number,y:number,size:number){
-  const d=size*.039;
+  const d=size*boldOffset;
   ctx.fillText(t,x-d,y);ctx.fillText(t,x+d,y);
   ctx.fillText(t,x,y-d);ctx.fillText(t,x,y+d);
   ctx.fillText(t,x,y);
@@ -148,7 +149,7 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
 const weekLabels=["D","S","T","Q","Q","S","S"]
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
-function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",weight=400,maxWidth=Infinity,centerInk=false){
+function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",weight=400,maxWidth=Infinity,centerInk:boolean|"bottom"=false){
   t=t.toLocaleUpperCase("pt-BR")
   ctx.save()
   ctx.font=size
@@ -162,7 +163,15 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
     const dy=(measured.actualBoundingBoxAscent-measured.actualBoundingBoxDescent)/2
     // Some Canvas hosts report only advance or alphabetic bounds for middle.
     x+=fit*(Number.isFinite(dx)&&Math.abs(dx)<size*.2?dx:t==="D"?size*.023:0)
-    y+=fit*(Number.isFinite(dy)&&height>0&&Math.abs(dy)<size*.2?dy:-size*.046)
+    const middle=Number.isFinite(dy)&&height>0&&Math.abs(dy)<size*.2;
+    if(centerInk==="bottom"){
+      // UIKit can return alphabetic bounds even when SwiftUI draws at the middle anchor.
+      const baseline=(measured.fontBoundingBoxAscent-measured.fontBoundingBoxDescent)/2;
+      const descent=measured.actualBoundingBoxDescent;
+      // Width-only hosts: approximate the lower ink of uppercase goals.
+      const lower=middle?descent:height>0&&Number.isFinite(baseline)?baseline+descent:size*.30;
+      y-=fit*(lower+(weight>=700?size*boldOffset:0));
+    }else y+=fit*(middle?dy:-size*.046)
   }
   if(fit<1){
     ctx.translate(x,y)
@@ -224,7 +233,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
         const steps=m.type==="stepCount";
         const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
         const width=steps?2*r*Math.SQRT1_2-stroke-3*s:goalWidth;
-        label(ctx,goal,w/2,cy+r*Math.SQRT1_2,diameter*.055,m.color,"center",700,width,true);
+        label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2,diameter*.055,m.color,"center",700,width,"bottom");
         const excess=extraLap(value,m.goal);
         const end=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
         const side=stroke*.60;
