@@ -1,8 +1,8 @@
 // Display order is independent of the data slots used by Health readers.
 export const metrics = [
-  {slot:2,type:"sleepAnalysis",name:"Sono",goal:480,color:"#F7114E",track:"#451329",symbol:"moon.fill"},
   {slot:1,type:"stepCount",name:"Passos",goal:10000,color:"#A4FC00",track:"#263B13",symbol:"figure.walk"},
   {slot:0,type:"activeEnergyBurned",name:"Calorias",goal:800,color:"#38E7E4",track:"#15393C",symbol:"flame.fill"},
+  {slot:2,type:"sleepAnalysis",name:"Sono",goal:480,color:"#F7114E",track:"#451329",symbol:"moon.fill"},
 ] as const
 type Metric = typeof metrics[number]
 export const num = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0})
