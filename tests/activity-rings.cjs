@@ -120,7 +120,7 @@ function run(host={}){
  const painted=real.events[0].node.type(real.events[0].node.props);assert.equal(painted.props.widgetBackground,'#1E1E1E');assert.equal(painted.children[0].type,'Image');assert.equal(painted.children[1].props.opaque,false)
  const crossing=model.weekDates(new Date(2026,0,1));assert.equal(crossing[0].getDay(),0);assert.equal(crossing[0].getFullYear(),2025);assert.equal(crossing[6].getDay(),6);
  assert.equal(String(model.metrics.map(m=>m.type)),'stepCount,activeEnergyBurned,sleepAnalysis')
- assert.equal(String(model.metrics.map(m=>m.color)),'#A4FC00,#38E7E4,#F7114E')
+ assert.equal(String(model.metrics.map(m=>m.color)),'#A4FC00,#F7114E,#38E7E4')
 
  const {createCanvas}=require('@napi-rs/canvas')
  // Exercise the actual widget entry point with distinct Health slot fractions.
@@ -149,8 +149,10 @@ function run(host={}){
    for(const mini of [false,true]){
      const y=mini?g.miniY:g.cy,diameter=mini?g.miniDiameter:g.diameter;
      const start=mini?-Math.PI/2:Math.PI*.75,sweep=mini?2*Math.PI:1.5*Math.PI;
-     for(const [i,color] of ['#A4FC00','#38E7E4','#F7114E'].entries()){
+     for(const [i,color] of ['#A4FC00','#F7114E','#38E7E4'].entries()){
        const r=diameter*(.434-i*(small&&!mini?.10:.126));
+       const track=['#263B13','#451329','#15393C'][i];
+       assert.equal(arcs.filter(a=>a.y===y&&Math.abs(a.r-r)<1e-6&&a.color===track&&a.a===start).length,mini?7:1);
        const matches=arcs.filter(a=>a.y===y&&Math.abs(a.r-r)<1e-6&&a.color===color&&a.a===start&&Math.abs(a.b-start-sweep*(i+1)/4)<1e-6);
        assert.equal(matches.length,mini?7:1);
      }
@@ -513,7 +515,7 @@ function run(host={}){
   }
   assert.equal(arcs.filter(a=>a.y===geometry.letterY&&a.r===5.7*geometry.scale).length,1);
   assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7.542/10.000","400 / 800 KCAL","7H30 / 8H"]);assert.deepEqual(drawn,['figure.walk','flame.fill','moon.fill'])
-  assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#A4FC00","#38E7E4","#F7114E"])
+  assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#A4FC00","#F7114E","#38E7E4"])
   const overlays=view.ActivityView({data:v,width:w,height:h}).children[2]
   assert.deepEqual(Array.from(overlays,o=>o.children[0]),["PASSOS","CALORIAS","SONO"])
   for(const [i,o] of overlays.entries()){
