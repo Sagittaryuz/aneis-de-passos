@@ -112,22 +112,9 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   const width=widths.reduce((a,b)=>a+b,0);
   const {fit,cap,end,angle:normalAngle}=arcLabelPlacement(r,stroke,ratio,width);
   const start=Math.PI*.75,margin=stroke*.16;
-  let angle=normalAngle;
-  if(excess>0){
-    // Anchor at the open ring's left origin, reserving the rounded tip.
-    if(width*fit+margin+stroke*.5>r*Math.PI*1.5*excess){
-      const offset=r*Math.SQRT1_2,space=offset-stroke*.68;
-      const total=chars.join(""),scale=Math.min(1,2*space/Math.max(width,ctx.measureText(total).width));
-      ctx.translate(cx-space,cy+offset);ctx.scale(scale,scale);
-      ctx.textAlign="left";ctx.fillStyle="rgba(0,0,0,0.39)";
-      ctx.fillText(total,0,size*.046);
-      ctx.fillStyle="#FFFFFF";
-      boldInk(ctx,total,0,0,size);
-      ctx.restore();
-      return;
-    }
-    angle=start+(margin+width*fit/2)/r;
-  }
+  // The first lap is already filled. Let the total span both tones
+  // along the same arc without changing the measured excess.
+  const angle=excess>0?start+(margin+width*fit/2)/r:normalAngle;
   const direction=Math.sin(angle)>0?-1:1;
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
@@ -144,7 +131,7 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
     const dark=excess>0;
     if(crosses||dark){
       ctx.fillStyle="#101010";
-      const outline=size*.070;
+      const outline=size*(dark?.10:.070);
       for(const [dx,dy] of [[-outline,0],[outline,0],[0,-outline],[0,outline]])ctx.fillText(char,dx,dy);
     }
     ctx.fillStyle=onFill&&!dark?"#101010":"#FFFFFF";
