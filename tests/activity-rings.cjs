@@ -276,17 +276,51 @@ function run(host={}){
     assert.equal(g.bottom,8+141*ativosScaleY);
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<=g.bottom+1e-7);
     const extent=.434+.04,bottomExtent=.434*Math.SQRT1_2+.04;
-    const before=Math.max(0,Math.min(g.contentW/(2*extent),(g.bottom-g.ringTop)/(extent+bottomExtent)));
+    const before=Math.max(0,Math.min(g.contentW/(2*extent),(g.letterY-g.dayRadius-2.2*g.scale-g.top)/(extent+bottomExtent)));
     assert(Math.abs(g.diameter-before*.96)<1e-7);
-    assert(Math.abs(g.cy+g.diameter*bottomExtent-(g.ringTop+before*(extent+bottomExtent)))<1e-7);
-    assert(g.cy-g.diameter*extent>g.ringTop);
+    assert(Math.abs(g.cy-g.diameter*extent-g.top)<1e-7);
+    assert(Math.abs(g.miniY+g.miniDiameter*.487-g.bottom)<1e-7);
+    const gap=g.letterY-g.dayRadius-(g.cy+g.diameter*bottomExtent);
+    assert(Math.abs(gap-(2.2*g.scale+.04*before*(extent+bottomExtent)))<1e-7);
+    // Measure actual bold ink, including the scale applied for long goals.
+    for(const goals of [[480,10000,800],[797,1234567,12345]]){
+      const app=run(),activity=app.load('activity'),card=app.load('view');
+      activity.metrics.forEach((m,i)=>m.goal=goals[i]);
+      const ctx=createCanvas(w,h).getContext('2d'),bounds=[[],[],[]];
+      const paint=new Proxy(ctx,{get(t,k){
+        if(k==='drawImage')return ()=>{};
+        if(k==='fillText')return (text,x,y)=>{
+          const i=activity.metrics.findIndex(m=>activity.metricValue(m,m.goal).toUpperCase()===text);
+          if(i>=0){
+            const tr=t.getTransform(),ink=t.measureText(text);
+            assert.equal(t.fillStyle.toUpperCase(),activity.metrics[i].color);
+            assert.equal(tr.b,0);assert.equal(tr.c,0);
+            bounds[i].push([tr.e+(x-ink.actualBoundingBoxLeft)*tr.a,tr.e+(x+ink.actualBoundingBoxRight)*tr.a,
+              tr.f+(y-ink.actualBoundingBoxAscent)*tr.d,tr.f+(y+ink.actualBoundingBoxDescent)*tr.d]);
+          }
+          return t.fillText(text,x,y);
+        };
+        return typeof t[k]==='function'?t[k].bind(t):t[k];
+      },set(t,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
+      card.drawCard(paint,w,h,v,false);
+      const opening=g.diameter*(.234*Math.SQRT1_2-.04);
+      let lastTop=g.letterY-g.dayRadius;
+      bounds.forEach((passes,i)=>{
+        assert.equal(passes.length,5);
+        const [l,r,t,b]=[0,1,2,3].map(j=>(j%2?Math.max:Math.min)(...passes.map(p=>p[j])));
+        assert(l>w/2-opening&&r<w/2+opening&&b<lastTop,'goals clear caps and adjacent rows');
+        assert(Math.abs((l+r)/2-w/2)<.1);
+        assert(Math.abs((t+b)/2-g.cy-g.diameter*(.434-i*.10)*Math.SQRT1_2)<.1);
+        lastTop=t;
+      });
+    }
     const placement=[0,.05,.3,.5,.8,1].map(p=>view.arcLabelPlacement(40,11,p,31));
     assert(placement[5].angle-placement[2].angle>Math.PI*.9,"labels travel with progress");
     for(const [i,p] of [.3,.5,.8,1].entries()){
       const a=placement[i+2];
       assert(a.angle+31*a.fit/80<a.end-11*.5/40&&Math.abs(a.end-Math.PI*(.75+1.5*p))<1e-9);
     }
-    assert(g.cy-g.diameter*(.434+.04)>g.miniY+g.miniDiameter*.487);
+    assert(gap>0);
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
     const small=view.ActivityView({data:v,width:w,height:h});
     assert.equal(small.children[2],null);assert.match(small.props.accessibilityLabel,/Sono.*Passos.*Calorias/);
@@ -330,7 +364,7 @@ function run(host={}){
           assert(xx-width/2>=0&&xx+width/2<=w&&yy>=0&&yy<=h, "glyph cropped");
           if(!m.e&&/^[DSTQ]$/.test(ch))days.push(ch);
           if(m.e&&/^rgba\(/.test(t.fillStyle))shadows.push(Math.hypot(x,y));
-          if(m.e&&x===0&&y===0){
+          if(ch.length===1&&m.e&&x===0&&y===0){
             const r=Math.hypot(xx-w/2,yy-g.cy),idx=Math.round((.434-r/g.diameter)/.10);
             assert(idx>=0&&idx<3&&Math.abs(r-g.diameter*(.434-idx*.10))<1e-5);
             const metric=model.metrics[idx],value=data[metric.slot];

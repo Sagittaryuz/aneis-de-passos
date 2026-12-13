@@ -86,14 +86,11 @@ const compactBottom=outerRadius*Math.SQRT1_2+.04;
 export function compactLayout(w:number,h:number){
   const s=Math.max(0,Math.min(1,(w-12)/146,(h-16)/146)),scaleY=Math.max(0,(h-16)/146);
   const contentW=146*s,pad=(w-contentW)/2,top=8+5*scaleY,bottom=8+141*scaleY;
-  const dayRadius=5.3*s,letterY=top+dayRadius,miniY=letterY+13.1*s,miniDiameter=11*s;
-  const ringTop=miniY+miniDiameter*ringTopExtent+2.2*s;
-  const fittedDiameter=Math.max(0,Math.min(contentW/(2*compactExtent),(bottom-ringTop)/(compactExtent+compactBottom)));
-  const diameter=fittedDiameter*.96;
-  // Keep the lower edge of the visible arc fixed; the gap grows only above it.
-  const base=ringTop+fittedDiameter*(compactExtent+compactBottom);
-  const cy=base-diameter*compactBottom;
-  return {scale:s,pad,contentW,top,bottom,ringTop,letterY,dayRadius,miniY,miniDiameter,diameter,cy};
+  const dayRadius=5.3*s,miniDiameter=11*s,miniY=bottom-miniDiameter*ringTopExtent;
+  const letterY=miniY-13.1*s,ringBottom=letterY-dayRadius-2.2*s;
+  const fittedDiameter=Math.max(0,Math.min(contentW/(2*compactExtent),(ringBottom-top)/(compactExtent+compactBottom)));
+  const diameter=fittedDiameter*.96,cy=top+diameter*compactExtent;
+  return {scale:s,pad,contentW,top,bottom,letterY,dayRadius,miniY,miniDiameter,diameter,cy};
 }
 export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number){
   const start=Math.PI*.75,sweep=Math.PI*1.5,end=start+ratio*sweep;
@@ -218,9 +215,12 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
     });
     if(diameter>0){
       drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true);
+      // The three pairs of round caps share the same 45-degree diagonal.
+      const goalWidth=2*diameter*((outerRadius-.20)*Math.SQRT1_2-.04)-3*s;
       metrics.forEach((m,i)=>{
         const value=data.today.values[m.slot];
         const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
+        label(ctx,metricValue(m,m.goal),w/2,cy+r*Math.SQRT1_2,diameter*.055,m.color,"center",700,goalWidth,true);
         const excess=extraLap(value,m.goal);
         const end=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
         const side=stroke*.60;
