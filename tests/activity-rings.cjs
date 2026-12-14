@@ -143,9 +143,8 @@ function run(host={}){
    assert.deepEqual(stepGoals,small?Array(5).fill('10.000 PASSOS'):[]);
    assert.deepEqual(icons,['figure.walk','flame.fill','moon.fill']);
    const dayRadius=small?g.dayRadius:5.7*g.scale;
-   assert(g.miniY+g.miniDiameter*.487<g.letterY-dayRadius);
-   assert(small?g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<g.miniY-g.miniDiameter*.487:
-     g.letterY+dayRadius<g.cy-g.diameter*.487);
+   assert(g.letterY+dayRadius<g.miniY-g.miniDiameter*.487);
+   assert(g.miniY+g.miniDiameter*.487<g.cy-g.diameter*(small?.474:.487));
    for(const mini of [false,true]){
      const y=mini?g.miniY:g.cy,diameter=mini?g.miniDiameter:g.diameter;
      const start=mini?-Math.PI/2:Math.PI*.75,sweep=mini?2*Math.PI:1.5*Math.PI;
@@ -307,16 +306,18 @@ function run(host={}){
     const ativosScale=Math.min(1,(w-12)/146,(h-16)/146),ativosScaleY=(h-16)/146;
     assert.equal(g.pad,(w-146*ativosScale)/2);
     assert.equal(g.top,8+5*ativosScaleY);
-    assert(g.letterY-g.miniY>=13*g.scale);
+    assert(g.miniY-g.letterY>=13*g.scale);
     assert.equal(g.bottom,8+141*ativosScaleY);
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<=g.bottom+1e-7);
     const extent=.434+.04,bottomExtent=.434*Math.SQRT1_2+.04;
-    const before=Math.max(0,Math.min(g.contentW/(2*extent),(g.miniY-g.miniDiameter*.487-2.2*g.scale-g.top)/(extent+bottomExtent)));
+    const before=Math.max(0,Math.min(g.contentW/(2*extent),(g.bottom-g.miniY-g.miniDiameter*.487-2.2*g.scale)/(extent+bottomExtent)));
     assert(Math.abs(g.diameter-before*.96)<1e-7);
-    assert(Math.abs(g.cy-g.diameter*extent-g.top)<1e-7);
-    assert(Math.abs(g.letterY+g.dayRadius-g.bottom)<1e-7);
-    const gap=g.miniY-g.miniDiameter*.487-(g.cy+g.diameter*bottomExtent);
-    assert(Math.abs(gap-(2.2*g.scale+.04*before*(extent+bottomExtent)))<1e-7);
+    assert(Math.abs(g.cy-g.diameter*extent-g.miniY-g.miniDiameter*.487-2.2*g.scale)<1e-7);
+    assert(Math.abs(g.letterY-g.dayRadius-g.top)<1e-7);
+    const gap=g.cy-g.diameter*extent-(g.miniY+g.miniDiameter*.487);
+    assert(Math.abs(gap-2.2*g.scale)<1e-7);
+    const oldAvailable=g.bottom-(g.dayRadius+13.1*g.scale+g.miniDiameter*.487+2.2*g.scale)-g.top;
+    assert(Math.abs(g.diameter-Math.max(0,Math.min(g.contentW/(2*extent),oldAvailable/(extent+bottomExtent)))*.96)<1e-7);
     // Measure actual bold ink, including the scale applied for long goals.
     for(const mode of ['middle','alphabetic','width'])for(const goals of [[10000,800,480],[1234567,12345,797]]){
       const size={width:w,height:h},app=run({sdk:{Widget:{family:'systemSmall',displaySize:size,present:node=>app.events.push(node)}}});
@@ -348,7 +349,7 @@ function run(host={}){
       const node=app.events[0];
       node.type(node.props).children[1].props.draw(paint,size);
 
-      let lastTop=g.miniY-g.miniDiameter*.487;
+      let lastTop=h-5;
       bounds.forEach((passes,i)=>{
         assert.equal(passes.length,5);
         const [l,r,t,b]=[0,1,2,3].map(j=>(j%2?Math.max:Math.min)(...passes.map(p=>p[j])));

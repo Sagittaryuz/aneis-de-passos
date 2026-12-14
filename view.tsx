@@ -86,10 +86,10 @@ const compactBottom=outerRadius*Math.SQRT1_2+.04;
 export function compactLayout(w:number,h:number){
   const s=Math.max(0,Math.min(1,(w-12)/146,(h-16)/146)),scaleY=Math.max(0,(h-16)/146);
   const contentW=146*s,pad=(w-contentW)/2,top=8+5*scaleY,bottom=8+141*scaleY;
-  const dayRadius=5.3*s,miniDiameter=11*s,letterY=bottom-dayRadius;
-  const miniY=letterY-13.1*s,ringBottom=miniY-miniDiameter*ringTopExtent-2.2*s;
-  const fittedDiameter=Math.max(0,Math.min(contentW/(2*compactExtent),(ringBottom-top)/(compactExtent+compactBottom)));
-  const diameter=fittedDiameter*.96,cy=top+diameter*compactExtent;
+  const dayRadius=5.3*s,miniDiameter=11*s,letterY=top+dayRadius;
+  const miniY=letterY+13.1*s,ringTop=miniY+miniDiameter*ringTopExtent+2.2*s;
+  const fittedDiameter=Math.max(0,Math.min(contentW/(2*compactExtent),(bottom-ringTop)/(compactExtent+compactBottom)));
+  const diameter=fittedDiameter*.96,cy=ringTop+diameter*compactExtent;
   return {scale:s,pad,contentW,top,bottom,letterY,dayRadius,miniY,miniDiameter,diameter,cy};
 }
 // Measured shortfall of compact goal ink on iPhone in 1.5.32 (164 pt, 3x).
@@ -198,8 +198,8 @@ export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240,missin
   const ringTop=edgeY+36*scale,ringBottom=pillY-5*scale;
   const diameter=Math.max(0,Math.min((w-2*pad)/.974,(ringBottom-ringTop)/.85));
   const miniDiameter=Math.min(contentW/7*.74,19*scale);
-  const miniY=edgeY+miniDiameter*ringTopExtent,weekBottom=miniY+22*scale;
-  const letterY=weekBottom-5.7*scale;
+  const weekBottom=edgeY+miniDiameter*ringTopExtent+22*scale;
+  const letterY=edgeY+5.7*scale,miniY=weekBottom-miniDiameter*ringTopExtent;
   // Center the visible arc, not the containing circle: the rings open at the bottom.
   const cy=(weekBottom+pillY)/2+diameter*(ringTopExtent-ringBottomExtent)/2;
   const gap=4*scale,columnWidth=(contentW-2*gap)/3;
