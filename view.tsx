@@ -208,12 +208,7 @@ export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240,missin
   return {scale,pad,edgeY,edgeBottom,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY,letterY,weekBottom,ringTopExtent,ringBottomExtent};
 }
 export const weekdayCircleColor="#F7114E";
-export function weekdayInk(index:number,active:boolean,standard:string){
-  if(active)return "#FFFFFF";
-  if(index===0)return "#F7114E";
-  if(index===6)return "#38E7E4";
-  return standard;
-}
+const weekdayInk="#FFFFFF";
 export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
   if(!wide){
     const g=compactLayout(w,h),{scale:s,pad,contentW,letterY,dayRadius,miniY,miniDiameter,diameter,cy}=g;
@@ -222,7 +217,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
       const edge=Math.max(dayRadius,miniDiameter*ringTopExtent)+4*s;
       const x=pad+edge+i*(contentW-2*edge)/6,active=+day.date===+data.today.date,future=day.date>data.today.date;
       if(active){ctx.fillStyle=weekdayCircleColor;ctx.beginPath();ctx.arc(x,letterY,dayRadius,0,Math.PI*2);ctx.fill()}
-      label(ctx,weekLabels[i],x,letterY,7.2*s,weekdayInk(i,active,future?"#96969C":"#E9E9EB"),"center",700,column*.84,true);
+      label(ctx,weekLabels[i],x,letterY,7.2*s,weekdayInk,"center",700,column*.84,true);
       drawRings(ctx,day.values,x,miniY,miniDiameter,false,future);
     });
     if(diameter>0){
@@ -253,7 +248,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,larg
     const x=left+(i+.5)*column,active=+day.date===+data.today.date;
     const future=day.date>data.today.date;
     if(active){ctx.fillStyle=weekdayCircleColor;ctx.beginPath();ctx.arc(x,letterY,5.7*s,0,Math.PI*2);ctx.fill()}
-    label(ctx,weekLabels[i],x,letterY,8*s,weekdayInk(i,active,future?"#77777D":"#B2B2BA"),"center",700,column*.84,true);
+    label(ctx,weekLabels[i],x,letterY,8*s,weekdayInk,"center",700,column*.84,true);
     if(diameter>0)drawRings(ctx,day.values,x,miniY,miniDiameter,false,future);
   });
   if(diameter>0)drawRings(ctx,data.today.values,w/2,cy,diameter,true);

@@ -23,12 +23,6 @@ function run(host={}){
  return {load,events}
 }
 (async()=>{
- const {weekdayInk:ink,weekdayCircleColor}=run().load('view')
- assert.equal(weekdayCircleColor,'#F7114E')
- assert.equal(ink(0,false,'#fff'),'#F7114E')
- assert.equal(ink(6,false,'#fff'),'#38E7E4')
- for(let i=0;i<7;i++)assert.equal(ink(i,true,'#fff'),'#FFFFFF')
- for(let i=1;i<6;i++)assert.equal(ink(i,false,'#abc'),'#abc')
  const now=new Date(2026,10,21,18,42),queries=[]
  const samples={stepCount:['count',7542],activeEnergyBurned:['kcal',310]}
  const at=(d,h,m=0)=>new Date(2026,10,d,h,m)
@@ -290,11 +284,11 @@ function run(host={}){
   view.drawCard(spy,w,h,{...v,today:v.week[day]},w>200);
   assert.equal(letters.length,7);
   assert.equal(new Set(letters.map(letter=>letter.font)).size,1);
-  assert.equal(letters[day].color,'#FFFFFF');
-  if(day!==6)assert.equal(letters[6].color,'#38E7E4');
+  assert.deepEqual(letters.map(letter=>letter.color),Array(7).fill('#FFFFFF'));
   const circles=fills.filter(f=>Math.abs(f.y-letters[day].y)<3);
   assert.equal(circles.length,1);
   assert.equal(circles[0].color,'#F7114E');
+  assert.equal(fills.filter(f=>Math.abs(f.y-letters[day].y)<3&&f.color==='#F7114E').length,1);
   const ink=inkBounds.slice(day*5,day*5+5);
   for(const [axis,j] of [['x',0],['y',2]]){
     const center=(Math.min(...ink.map(b=>b[j]))+Math.max(...ink.map(b=>b[j+1])))/2;
