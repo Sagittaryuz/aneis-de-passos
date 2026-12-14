@@ -23,10 +23,11 @@ function run(host={}){
  return {load,events}
 }
 (async()=>{
- const ink=run().load('view').weekdayInk
+ const {weekdayInk:ink,weekdayCircleColor}=run().load('view')
+ assert.equal(weekdayCircleColor,'#F7114E')
  assert.equal(ink(0,false,'#fff'),'#F7114E')
  assert.equal(ink(6,false,'#fff'),'#38E7E4')
- for(let i=0;i<7;i++)assert.equal(ink(i,true,'#fff'),i===0||i===6?'#FFFFFF':'#1E1E1E')
+ for(let i=0;i<7;i++)assert.equal(ink(i,true,'#fff'),'#FFFFFF')
  for(let i=1;i<6;i++)assert.equal(ink(i,false,'#abc'),'#abc')
  const now=new Date(2026,10,21,18,42),queries=[]
  const samples={stepCount:['count',7542],activeEnergyBurned:['kcal',310]}
@@ -264,7 +265,6 @@ function run(host={}){
    });
   }
  }
- const badges=['#F7114E','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#FFFFFF','#38E7E4']
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]])for(let day=0;day<7;day++){
   const ctx=createCanvas(w,h).getContext('2d'),fills=[],letters=[];
   const inkBounds=[];
@@ -280,7 +280,7 @@ function run(host={}){
         const {actualBoundingBoxLeft:l,actualBoundingBoxRight:r,actualBoundingBoxAscent:a,actualBoundingBoxDescent:d}=t.measureText(text);
         inkBounds.push([px-l*m.a,px+r*m.a,py-a*m.d,py+d*m.d]);
         const prev=letters.at(-1);
-        if(!prev||Math.abs(prev.x-px)>w/35)letters.push({x:px,y:py,color:t.fillStyle.toUpperCase()});
+        if(!prev||Math.abs(prev.x-px)>w/35)letters.push({x:px,y:py,color:t.fillStyle.toUpperCase(),font:t.font});
         else assert.equal(t.fillStyle.toUpperCase(),prev.color);
       }
       return t.fillText(text,x,y,...a)
@@ -289,11 +289,12 @@ function run(host={}){
   },set(t,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
   view.drawCard(spy,w,h,{...v,today:v.week[day]},w>200);
   assert.equal(letters.length,7);
-  assert.equal(letters[day].color,day===0||day===6?'#FFFFFF':'#1E1E1E');
+  assert.equal(new Set(letters.map(letter=>letter.font)).size,1);
+  assert.equal(letters[day].color,'#FFFFFF');
   if(day!==6)assert.equal(letters[6].color,'#38E7E4');
   const circles=fills.filter(f=>Math.abs(f.y-letters[day].y)<3);
   assert.equal(circles.length,1);
-  assert.equal(circles[0].color,badges[day]);
+  assert.equal(circles[0].color,'#F7114E');
   const ink=inkBounds.slice(day*5,day*5+5);
   for(const [axis,j] of [['x',0],['y',2]]){
     const center=(Math.min(...ink.map(b=>b[j]))+Math.max(...ink.map(b=>b[j+1])))/2;
@@ -415,9 +416,9 @@ function run(host={}){
           const m=t.getTransform(),xx=m.a*x+m.c*y+m.e,yy=m.b*x+m.d*y+m.f;
           const txt=t.measureText(ch),width=txt.width*Math.hypot(m.a,m.b);
           assert(xx-width/2>=0&&xx+width/2<=w&&yy>=0&&yy<=h, "glyph cropped");
-          if(!m.e&&/^[DSTQ]$/.test(ch))days.push(ch);
-          if(m.e&&/^rgba\(/.test(t.fillStyle))shadows.push(Math.hypot(x,y));
-          if(ch.length===1&&m.e&&x===0&&y===0){
+          if(yy<=g.letterY+7.2*g.scale&&/^[DSTQ]$/.test(ch))days.push(ch);
+          if(yy>g.letterY+7.2*g.scale&&m.e&&/^rgba\(/.test(t.fillStyle))shadows.push(Math.hypot(x,y));
+          if(yy>g.letterY+7.2*g.scale&&ch.length===1&&m.e&&x===0&&y===0){
             const r=Math.hypot(xx-w/2,yy-g.cy),idx=Math.round((.434-r/g.diameter)/.10);
             assert(idx>=0&&idx<3&&Math.abs(r-g.diameter*(.434-idx*.10))<1e-5);
             const metric=model.metrics[idx],value=data[metric.slot];
