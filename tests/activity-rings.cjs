@@ -115,7 +115,7 @@ function run(host={}){
  const painted=real.events[0].node.type(real.events[0].node.props);assert.equal(painted.props.widgetBackground,'#1E1E1E');assert.equal(painted.children[0].type,'Image');assert.equal(painted.children[1].props.opaque,false)
  const crossing=model.weekDates(new Date(2026,0,1));assert.equal(crossing[0].getDay(),0);assert.equal(crossing[0].getFullYear(),2025);assert.equal(crossing[6].getDay(),6);
  assert.equal(String(model.metrics.map(m=>m.type)),'stepCount,activeEnergyBurned,sleepAnalysis')
- assert.equal(String(model.metrics.map(m=>m.color)),'#A4FC00,#F7114E,#38E7E4')
+ assert.equal(String(model.metrics.map(m=>m.color)),'#F7114E,#A4FC00,#38E7E4')
 
  const {createCanvas}=require('@napi-rs/canvas')
  // Exercise the actual widget entry point with distinct Health slot fractions.
@@ -142,11 +142,11 @@ function run(host={}){
    assert(g.miniY+g.miniDiameter*.487<g.cy-g.diameter*(small?.474:.487));
    for(const mini of [false,true]){
      const y=mini?g.miniY:g.cy,diameter=mini?g.miniDiameter:g.diameter;
-     const start=mini?-Math.PI/2:Math.PI*.75,sweep=mini?2*Math.PI:1.5*Math.PI;
-     for(const [i,color] of ['#A4FC00','#F7114E','#38E7E4'].entries()){
+     const start=Math.PI*.75,sweep=Math.PI*1.5;
+     for(const [i,color] of ['#F7114E','#A4FC00','#38E7E4'].entries()){
        const r=diameter*(.434-i*(small&&!mini?.10:.126));
-       const track=['#263B13','#451329','#15393C'][i];
-       assert.equal(arcs.filter(a=>a.y===y&&Math.abs(a.r-r)<1e-6&&a.color===track&&a.a===start).length,mini?7:1);
+       const track=['#451329','#263B13','#15393C'][i];
+       assert.equal(arcs.filter(a=>a.y===y&&Math.abs(a.r-r)<1e-6&&a.color===track&&a.a===start&&Math.abs(a.b-start-sweep)<1e-6).length,mini?7:1);
        const matches=arcs.filter(a=>a.y===y&&Math.abs(a.r-r)<1e-6&&a.color===color&&a.a===start&&Math.abs(a.b-start-sweep*(i+1)/4)<1e-6);
        assert.equal(matches.length,mini?7:1);
      }
@@ -392,7 +392,7 @@ function run(host={}){
       const firstInk=[Infinity,Infinity,Infinity],lastInk=[0,0,0];
       const paint=new Proxy(ctx,{get(t,k){
         if(k==="arc")return (x,y,r,from,to)=>{
-          if(y===g.miniY&&from===-Math.PI/2&&r===g.miniDiameter*.434)miniCenters.push(x);
+          if(y===g.miniY&&from===Math.PI*.75&&Math.abs(to-from-Math.PI*1.5)<1e-7&&r===g.miniDiameter*.434)miniCenters.push(x);
           return t.arc(x,y,r,from,to);
         };
         if(k==="drawImage")return (icon,x,y,sw,sh)=>{
@@ -513,11 +513,11 @@ function run(host={}){
   const mini=arcs.filter(a=>Math.abs(a.y-geometry.miniY)<1e-7);
   for(let i=0;i<7;i++){
     const x=geometry.pad+(i+.5)*geometry.contentW/7;
-    assert.equal(mini.filter(a=>Math.abs(a.x-x)<1e-7&&a.from===-Math.PI/2&&a.to-a.from===Math.PI).length>=3,true);
+    assert.equal(mini.filter(a=>Math.abs(a.x-x)<1e-7&&a.from===Math.PI*.75&&Math.abs(a.to-a.from-Math.PI*1.5)<1e-7).length>=3,true);
   }
   assert.equal(arcs.filter(a=>a.y===geometry.letterY&&a.r===5.7*geometry.scale).length,1);
   assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7.542/10.000","400 / 800 KCAL","7H30 / 8H"]);assert.deepEqual(drawn,['figure.walk','flame.fill','moon.fill'])
-  assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#A4FC00","#F7114E","#38E7E4"])
+  assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#F7114E","#A4FC00","#38E7E4"])
   const overlays=view.ActivityView({data:v,width:w,height:h}).children[2]
   assert.deepEqual(Array.from(overlays,o=>o.children[0]),["PASSOS","CALORIAS","SONO"])
   for(const [i,o] of overlays.entries()){
