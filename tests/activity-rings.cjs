@@ -92,6 +92,20 @@ function run(host={}){
  }},at(22,10))
  assert.equal(sunday.week[0].values[2],480)
  assert.equal(sunday.week[1].values[2],null)
+ const splitNight=[
+   segment(3,at(21,22,30),at(22,0,10)),
+   segment(2,at(22,0,10),at(22,2)),
+   segment(5,at(22,2),at(22,4)),
+   segment(3,at(22,4),at(22,9,46)),
+   segment(3,at(22,11,30),at(22,12))
+ ]
+ const splitHost=run({Health:{isHealthDataAvailable:true,queryCategorySamples:async()=>splitNight}})
+ const splitReport=await splitHost.load('activity.ts').readToday(at(22,13))
+ assert.equal(splitReport.today.values[2],566,'a recorded long awakening keeps both sleep blocks in the same night')
+ assert.equal(model.duration(splitReport.today.values[2]),'9h26')
+ const untrackedHost=run({Health:{isHealthDataAvailable:true,queryCategorySamples:async()=>splitNight.filter(record=>record.value!==2)}})
+ const untrackedReport=await untrackedHost.load('activity.ts').readToday(at(22,13))
+ assert.equal(untrackedReport.today.values[2],466,'a long untracked gap still separates sessions')
  const onlyAwake=model.sleepByWakeDay([{startDate:at(21,4),endDate:at(21,5),state:'awake'}],now)
  assert.equal(onlyAwake.size,0)
  assert.equal(model.duration(479.6),'8h');assert.equal(model.duration(432),'7h12')
@@ -380,6 +394,7 @@ function run(host={}){
       ["missing",[null,null,null]],
       ["goal",[800,10000,480]],
       ["sleep-813",[46,1157,493]],
+      ["sleep-926",[3,63,566]],
       ["just-over",[801,10001,493]],
       ["room",[1400,17500,840]],
       ["mixed",[801,17500,493]],

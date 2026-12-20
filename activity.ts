@@ -74,8 +74,12 @@ export function sleepByWakeDay(samples:SleepSample[],now:Date){
     byDay.set(day,Math.max(byDay.get(day)??0,total/minute))
   }
   for(const span of segments){
-    // Brief awakenings keep the night together, without counting the gap.
-    if(total&&span.start-end>90*minute){save();total=0}
+    // HealthKit can record a long awakening between two blocks of one night.
+    // Keep that night together, but split long gaps with no recorded awakening.
+    if(total&&span.start-end>90*minute&&!wake.some(hole=>hole.start<=end&&hole.end>=span.start)){
+      save()
+      total=0
+    }
     total+=span.end-span.start
     end=span.end
   }
