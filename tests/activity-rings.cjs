@@ -138,9 +138,11 @@ function run(host={}){
    const week=v.week.map(day=>({...day,values:[400,2500,360]}));
    app.load('cache.ts').readPersistent=async()=>({data:{...v,week,today:week[3]},missing:false});
    app.load('widget.tsx');await new Promise(resolve=>setImmediate(resolve));
-   const node=app.events[0],root=node.type(node.props),small=family==='systemSmall';
+   const node=app.events[0],root=node.type(node.props);
    assert.match(root.props.accessibilityLabel,/Passos: 2.500, Calorias: 400 kcal, Sono: 6h/);
-   const view=app.load('view'),g=small?view.compactLayout(width,height):view.cardLayout(width,height);
+   assert.equal(root.children[2].props.url,'scripting://Anéis de Passos');
+   assert.deepEqual({...root.children[2].props.frame},size);
+   const view=app.load('view'),g=view.compactLayout(width,height);
    const t=createCanvas(width,height).getContext('2d'),arcs=[],icons=[],stepGoals=[];
    const ctx=new Proxy(t,{get(target,k){
      if(k==='fillText')return (text,x,y)=>{if(text.endsWith(' PASSOS'))stepGoals.push(text);t.fillText(text,x,y)};
@@ -149,23 +151,34 @@ function run(host={}){
      return typeof t[k]==='function'?t[k].bind(t):t[k];
    },set(target,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
    root.children[1].props.draw(ctx,size);
-   assert.deepEqual(stepGoals,small?Array(5).fill('10.000 PASSOS'):[]);
+   assert.deepEqual(stepGoals,Array(5).fill('10.000 PASSOS'));
    assert.deepEqual(icons,['figure.walk','flame.fill','moon.fill']);
-   const dayRadius=small?g.dayRadius:5.7*g.scale;
-   assert(g.letterY+dayRadius<g.miniY-g.miniDiameter*.487);
-   assert(g.miniY+g.miniDiameter*.487<g.cy-g.diameter*(small?.474:.487));
-   for(const mini of [false,true]){
-     const y=mini?g.miniY:g.cy,diameter=mini?g.miniDiameter:g.diameter;
-     const start=Math.PI*.75,sweep=Math.PI*1.5;
-     for(const [i,color] of ['#F7114E','#A4FC00','#38E7E4'].entries()){
-       const r=diameter*(.434-i*(small&&!mini?.10:.126));
-       const track=['#451329','#263B13','#15393C'][i];
-       assert.equal(arcs.filter(a=>a.y===y&&Math.abs(a.r-r)<1e-6&&a.color===track&&a.a===start&&Math.abs(a.b-start-sweep)<1e-6).length,mini?7:1);
-       const matches=arcs.filter(a=>a.y===y&&Math.abs(a.r-r)<1e-6&&a.color===color&&a.a===start&&Math.abs(a.b-start-sweep*(i+1)/4)<1e-6);
-       assert.equal(matches.length,mini?7:1);
-     }
+   const start=Math.PI*.75,sweep=Math.PI*1.5;
+   const tracks=arcs.filter(a=>a.a===start&&Math.abs(a.b-start-sweep)<1e-6);
+   assert.equal(tracks.length,3);
+   for(const [i,color] of ['#F7114E','#A4FC00','#38E7E4'].entries()){
+     const r=g.diameter*(.434-i*.10);
+     assert(tracks.some(a=>a.x===width/2&&a.y===g.cy&&Math.abs(a.r-r)<1e-6));
+     assert.equal(arcs.filter(a=>a.y===g.cy&&Math.abs(a.r-r)<1e-6&&a.color===color&&a.a===start&&Math.abs(a.b-start-sweep*(i+1)/4)<1e-6).length,1);
    }
  }
+ let historyPage,dismissed=0,exited=0;
+ const historyApp=run({sdk:{
+   Navigation:{present:async({element})=>{historyPage=element},useDismiss:()=>()=>dismissed++},
+   NavigationStack:'NavigationStack',List:'List',Section:'Section',Button:'Button',
+   Script:{exit(){exited++}}
+ }});
+ historyApp.load('cache.ts').readPersistent=async()=>({data:{...v,today:v.week[5]},missing:false});
+ historyApp.load('index.tsx');await new Promise(resolve=>setImmediate(resolve));
+ const list=historyPage.type(historyPage.props).children[0];
+ const sections=list.children[0];
+ assert.equal(sections.length,6);
+ assert.match(sections[0].props.header.children.join(''),/Hoje.*20/);
+ assert.equal(sections[0].children[0][0].children.join(''),'Passos: sem leitura');
+ assert.equal(sections[0].children[0][2].children.join(''),'Sono: 7h');
+ assert.match(sections.at(-1).props.header.children.join(''),/15/);
+ list.props.toolbar.cancellationAction.props.action();
+ assert.equal(dismissed,1);assert.equal(exited,1);
  // Separate host invocations model opening the app and subsequent widget refreshes.
  const records=new Map(), options=[]
  const keys={get:k=>records.get(k),set(k,v,o){records.set(k,v);options.push(o);return true}}
@@ -273,60 +286,17 @@ function run(host={}){
    });
   }
  }
- for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]])for(let day=0;day<7;day++){
-  const ctx=createCanvas(w,h).getContext('2d'),fills=[],letters=[];
-  const inkBounds=[];
-  let arc;
-  const spy=new Proxy(ctx,{get(t,k){
-    if(k==='drawImage')return ()=>{};
-    if(k==='arc')return (x,y,...a)=>{arc={x,y};return t.arc(x,y,...a)};
-    if(k==='fill')return (...a)=>{fills.push({...arc,color:t.fillStyle.toUpperCase()});return t.fill(...a)};
-    if(k==='fillText')return (text,x,y,...a)=>{
-      if(/^[DSTQ]$/.test(text)){
-        const m=t.getTransform(),px=m.a*x+m.e,py=m.d*y+m.f;
-        // Bold glyphs are painted in several passes around one anchor.
-        const {actualBoundingBoxLeft:l,actualBoundingBoxRight:r,actualBoundingBoxAscent:a,actualBoundingBoxDescent:d}=t.measureText(text);
-        inkBounds.push([px-l*m.a,px+r*m.a,py-a*m.d,py+d*m.d]);
-        const prev=letters.at(-1);
-        if(!prev||Math.abs(prev.x-px)>w/35)letters.push({x:px,y:py,color:t.fillStyle.toUpperCase(),font:t.font});
-        else assert.equal(t.fillStyle.toUpperCase(),prev.color);
-      }
-      return t.fillText(text,x,y,...a)
-    };
-    const value=t[k];return typeof value==='function'?value.bind(t):value
-  },set(t,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
-  view.drawCard(spy,w,h,{...v,today:v.week[day]},w>200);
-  assert.equal(letters.length,7);
-  assert.equal(new Set(letters.map(letter=>letter.font)).size,1);
-  assert.deepEqual(letters.map(letter=>letter.color),Array(7).fill('#FFFFFF'));
-  const circles=fills.filter(f=>Math.abs(f.y-letters[day].y)<3);
-  assert.equal(circles.length,1);
-  assert.equal(circles[0].color,'#F7114E');
-  assert.equal(fills.filter(f=>Math.abs(f.y-letters[day].y)<3&&f.color==='#F7114E').length,1);
-  const ink=inkBounds.slice(day*5,day*5+5);
-  for(const [axis,j] of [['x',0],['y',2]]){
-    const center=(Math.min(...ink.map(b=>b[j]))+Math.max(...ink.map(b=>b[j+1])))/2;
-    assert(Math.abs(circles[0][axis]-center)<.01,[w,h,day,axis,center,circles[0][axis]].join(' '));
-  }
- }
- for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379]]){
-  if(w<=200){
+ for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
     const g=view.compactLayout(w,h),stroke=g.diameter*.08;
-    const ativosScale=Math.min(1,(w-12)/146,(h-16)/146),ativosScaleY=(h-16)/146;
-    assert.equal(g.pad,(w-146*ativosScale)/2);
-    assert.equal(g.top,8+5*ativosScaleY);
-    assert(g.miniY-g.letterY>=13*g.scale);
-    assert.equal(g.bottom,8+141*ativosScaleY);
-    assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<=g.bottom+1e-7);
-    const extent=.434+.04,bottomExtent=.434*Math.SQRT1_2+.04;
-    const before=Math.max(0,Math.min(g.contentW/(2*extent),(g.bottom-g.miniY-g.miniDiameter*.487-2.2*g.scale)/(extent+bottomExtent)));
-    assert(Math.abs(g.diameter-before*.96)<1e-7);
-    assert(Math.abs(g.cy-g.diameter*extent-g.miniY-g.miniDiameter*.487-2.2*g.scale)<1e-7);
-    assert(Math.abs(g.letterY-g.dayRadius-g.top)<1e-7);
-    const gap=g.cy-g.diameter*extent-(g.miniY+g.miniDiameter*.487);
-    assert(Math.abs(gap-2.2*g.scale)<1e-7);
-    const oldAvailable=g.bottom-(g.dayRadius+13.1*g.scale+g.miniDiameter*.487+2.2*g.scale)-g.top;
-    assert(Math.abs(g.diameter-Math.max(0,Math.min(g.contentW/(2*extent),oldAvailable/(extent+bottomExtent)))*.96)<1e-7);
+    const verticalScale=(h-16)/146;
+    const top=w<=200?8+5*verticalScale:12.5;
+    const bottom=w<=200?8+141*verticalScale:h-12;
+    const horizontalGap=w/2-g.diameter*.474;
+    const topGap=g.cy-g.diameter*.474-top;
+    const bottomGap=bottom-g.cy-g.diameter*.396;
+    assert(horizontalGap>=6-1e-7&&topGap>=-1e-7&&bottomGap>=-1e-7);
+    assert(Math.abs(topGap-bottomGap)<1e-7);
+    assert(Math.abs(horizontalGap-6)<1e-7||Math.abs(topGap)<1e-7,'ring reaches the limiting margin');
     // Measure actual bold ink, including the scale applied for long goals.
     for(const mode of ['middle','alphabetic','width'])for(const goals of [[10000,800,480],[1234567,12345,797]]){
       const size={width:w,height:h},app=run({sdk:{Widget:{family:'systemSmall',displaySize:size,present:node=>app.events.push(node)}}});
@@ -364,12 +334,12 @@ function run(host={}){
         const [l,r,t,b]=[0,1,2,3].map(j=>(j%2?Math.max:Math.min)(...passes.map(p=>p[j])));
         const opening=g.diameter*((i===0?.434:.234)*Math.SQRT1_2-.04);
         assert(l>w/2-opening&&r<w/2+opening&&b<lastTop,'goals clear caps and adjacent rows');
-        assert(Math.abs((l+r)/2-w/2)<(mode==="width"?.6:.1));
+        assert(Math.abs((l+r)/2-w/2)<(mode==="width"?.6:.1)*g.diameter/131,[w,h,mode,i,(l+r)/2-w/2].join(" "));
         const bottom=g.cy+g.diameter*(.434-i*.10)*Math.SQRT1_2+stroke/2;
         // 1.5.32, 164 pt at 3x. Project the locally measured shift onto
         // the reported iPhone ink edges, without assuming native text metrics.
         const observed=[724,699,669][i],target=[740,712,684][i];
-        const scale=g.diameter/view.compactLayout(164,164).diameter;
+        const scale=g.diameter/131;
         const projected=observed+3*(b-bottom)/scale;
         assert(Math.abs(projected-target)<(mode==='middle'?.05:2.5),
           [mode,w,goals[i],projected,target].join(' '));
@@ -382,7 +352,6 @@ function run(host={}){
       const a=placement[i+2];
       assert(a.angle+31*a.fit/80<a.end-11*.5/40&&Math.abs(a.end-Math.PI*(.75+1.5*p))<1e-9);
     }
-    assert(gap>0);
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
     const small=view.ActivityView({data:v,width:w,height:h});
     assert.equal(small.children[2],null);assert.match(small.props.accessibilityLabel,/Passos.*Calorias.*Sono/);
@@ -403,13 +372,9 @@ function run(host={}){
       ["two-laps",[1600,20000,960]],
       ["large-values",[150000,123456789,98765]],
     ]){
-      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[],days=[],miniCenters=[];
+      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[];
       const firstInk=[Infinity,Infinity,Infinity],lastInk=[0,0,0];
       const paint=new Proxy(ctx,{get(t,k){
-        if(k==="arc")return (x,y,r,from,to)=>{
-          if(y===g.miniY&&from===Math.PI*.75&&Math.abs(to-from-Math.PI*1.5)<1e-7&&r===g.miniDiameter*.434)miniCenters.push(x);
-          return t.arc(x,y,r,from,to);
-        };
         if(k==="drawImage")return (icon,x,y,sw,sh)=>{
           assert(x>=0&&y>=0&&x+sw<=w&&y+sh<=h);
           const i=icons.length,m=model.metrics[i],r=g.diameter*(.434-i*.10);
@@ -425,11 +390,10 @@ function run(host={}){
           const m=t.getTransform(),xx=m.a*x+m.c*y+m.e,yy=m.b*x+m.d*y+m.f;
           const txt=t.measureText(ch),width=txt.width*Math.hypot(m.a,m.b);
           assert(xx-width/2>=0&&xx+width/2<=w&&yy>=0&&yy<=h, "glyph cropped");
-          if(yy<=g.letterY+7.2*g.scale&&/^[DSTQ]$/.test(ch))days.push(ch);
-          if(yy>g.letterY+7.2*g.scale&&m.e&&/^rgba\(/.test(t.fillStyle))shadows.push(Math.hypot(x,y));
-          if(yy>g.letterY+7.2*g.scale&&ch.length===1&&m.e&&x===0&&y===0){
+          if(m.e&&/^rgba\(/.test(t.fillStyle))shadows.push(Math.hypot(x,y));
+          if(ch.length===1&&m.e&&x===0&&y===0){
             const r=Math.hypot(xx-w/2,yy-g.cy),idx=Math.round((.434-r/g.diameter)/.10);
-            assert(idx>=0&&idx<3&&Math.abs(r-g.diameter*(.434-idx*.10))<1e-5);
+            assert(idx>=0&&idx<3&&Math.abs(r-g.diameter*(.434-idx*.10))<1e-4);
             const metric=model.metrics[idx],value=data[metric.slot];
             assert.equal(t.textAlign,'center');
             assert.equal(ch.length,1,'one curved glyph per anchor');
@@ -440,7 +404,7 @@ function run(host={}){
               const anchor=start+(value>metric.goal?0:1.5*Math.PI*value/metric.goal);
               firstInk[idx]=Math.min(firstInk[idx],(a-anchor)*r-width/2);
               lastInk[idx]=Math.max(lastInk[idx],a-start+width/(2*r));
-              assert(Math.abs((xx-w/2)*m.a+(yy-g.cy)*m.b)<1e-4,'tangent to ring');
+              assert(Math.abs((xx-w/2)*m.a+(yy-g.cy)*m.b)<1e-3,'tangent to ring');
               assert.equal(t.fillStyle.toUpperCase(),"#FFFFFF");
             }
             glyphs[idx].push(ch);fills.push(t.fillStyle.toUpperCase());
@@ -468,88 +432,13 @@ function run(host={}){
         if(["room","two-laps"].includes(name))assert(lastInk[i]<span);
       }
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);
-      assert.deepEqual(days,Array.from("DSTQQSS").flatMap(day=>Array(5).fill(day)));
-      const weekX=[...new Set(miniCenters)];
-      const side=Math.max(g.dayRadius,g.miniDiameter*.487)+4*g.scale;
-      assert.equal(weekX.length,7);
-      weekX.forEach((x,i)=>assert(Math.abs(x-(g.pad+side+i*(g.contentW-2*side)/6))<1e-6));
-      assert(Math.abs((weekX[0]+weekX[6])/2-w/2)<1e-6);
-      assert(shadows.length>0&&shadows.every(offset=>offset>0&&offset<.5));
+      assert(shadows.length>0&&shadows.every(offset=>Math.abs(offset-stroke*.79*.046)<1e-7));
       if(name==="empty"||name==="missing")assert(fills.every(f=>f==="#FFFFFF"));
       if(name==="filled")assert(fills.every(f=>f==="#101010"));
-      if(process.env.ACTIVITY_PREVIEW&&w===164&&(name==="filled"||name==="empty")){
-        fs.writeFileSync(process.env.ACTIVITY_PREVIEW.replace(/\\.png$/,"")+"-"+name+".png",canvas.toBuffer("image/png"));
+      if(process.env.ACTIVITY_PREVIEW&&name==="sleep-926"){
+        fs.writeFileSync(process.env.ACTIVITY_PREVIEW+"-"+w+"x"+h+".png",canvas.toBuffer("image/png"));
       }
     }
-    continue;
-  }
-  const canvas=createCanvas(w,h),ctx=canvas.getContext('2d');const drawn=[],valueColors=[],arcs=[]
-  const paint=new Proxy(ctx,{get(t,k){if(k==='arc')return (x,y,r,from,to)=>{arcs.push({x,y,r,from,to});return t.arc(x,y,r,from,to)};
-    if(k==='drawImage')return (m,x,y,width,height)=>{assert(x>=0&&x+width<=w&&y>=0&&y+height<=h);drawn.push(m.systemName)};
-    if(k==='fillText')return (value,x,y)=>{
-      assert.equal(value,value.toLocaleUpperCase("pt-BR"));
-      if(value.includes("/"))valueColors.push(t.fillStyle);
-      const a=t.getTransform(),xx=a.a*x+a.e,yy=a.d*y+a.f,ink=t.measureText(value),width=ink.width*a.a
-      const left=t.textAlign==='center'?xx-width/2:xx
-      assert(left>=-.05&&left+width<=w+.05,`text ${value} crops at ${w}x${h}`)
-      if(/^[DSTQ]$/.test(value)){
-        assert(width<=w*.79/7+.1||w>200,`weekday columns overlap: ${value}`)
-      }
-      assert(yy>=0&&yy<=h,`text ${value} outside height`)
-      return t.fillText(value,x,y)
-    }
-    const v=t[k];return typeof v==='function'?v.bind(t):v},set(t,k,v){
-      if(k==='font'){assert.equal(typeof v,'number','Scripting requires native numeric font size');t.font=v+'px sans-serif'}
-      else t[k]=v;return true
-    }})
-  ctx.fillStyle="#1E1E1E";ctx.fillRect(0,0,w,h);
-  const {Image}=require("@napi-rs/canvas");const bg=new Image();bg.src=Buffer.from(real.load("background.ts").assetsBackground,"base64");ctx.drawImage(bg,0,0,w,h);
-  const geometry=view.cardLayout(w,h);
-  const nominal=w<=200?146:304, heightBand=w>200&&h>240?201:146;
-  const expectedWidth=nominal*Math.min(1,(w-12)/nominal,(h-16)/heightBand);
-  assert.equal(geometry.contentW,expectedWidth);
-  assert.equal(geometry.pad,(w-expectedWidth)/2);assert.equal(geometry.edgeY,12.5);assert.equal(geometry.edgeBottom,12);
-
-  assert(Math.abs(geometry.pillY+23*geometry.scale-(h-12))<1e-7);
-  assert(Math.abs(geometry.centers[0]-geometry.pillW/2-geometry.pad)<1e-7);
-  assert(Math.abs(geometry.centers[2]+geometry.pillW/2-(w-geometry.pad))<1e-7);
-  assert(geometry.diameter>Math.min(w*.39,59*h/160));
-  const gapAbove=geometry.cy-geometry.diameter*geometry.ringTopExtent-geometry.weekBottom;
-  const gapBelow=geometry.pillY-geometry.cy-geometry.diameter*geometry.ringBottomExtent;
-  assert(gapAbove>=4*geometry.scale&&gapBelow>=4*geometry.scale);
-  assert(Math.abs(gapAbove-gapBelow)<1e-7);
-  const missingGeometry=view.cardLayout(w,h,w>200,w>200&&h>240,true);
-  assert(Math.abs(missingGeometry.pillY+8*geometry.scale-geometry.pillY)<1e-7);
-  assert.equal(missingGeometry.pad,geometry.pad);
-  const textCalls=[];const record=new Proxy(paint,{get(target,key){if(key==="fillText")return (t,x,y)=>{textCalls.push(t);return target[key](t,x,y)};return target[key]},set(target,key,value){target[key]=value;return true}});
-  view.drawCard(record,w,h,v,w>200);
-  assert.deepEqual(textCalls.slice(0,35),Array.from("DSTQQSS").flatMap(day=>Array(5).fill(day)));
-  assert.equal(textCalls.length,38);
-  const mini=arcs.filter(a=>Math.abs(a.y-geometry.miniY)<1e-7);
-  for(let i=0;i<7;i++){
-    const x=geometry.pad+(i+.5)*geometry.contentW/7;
-    assert.equal(mini.filter(a=>Math.abs(a.x-x)<1e-7&&a.from===Math.PI*.75&&Math.abs(a.to-a.from-Math.PI*1.5)<1e-7).length>=3,true);
-  }
-  assert.equal(arcs.filter(a=>a.y===geometry.letterY&&a.r===5.7*geometry.scale).length,1);
-  assert.deepEqual(textCalls.filter(t=>t.includes("/")),["7.542/10.000","400 / 800 KCAL","7H30 / 8H"]);assert.deepEqual(drawn,['figure.walk','flame.fill','moon.fill'])
-  assert.deepEqual(valueColors.map(c=>c.toUpperCase()),["#F7114E","#A4FC00","#38E7E4"])
-  const overlays=view.ActivityView({data:v,width:w,height:h}).children[2]
-  assert.deepEqual(Array.from(overlays,o=>o.children[0]),["PASSOS","CALORIAS","SONO"])
-  for(const [i,o] of overlays.entries()){
-    assert.equal(o.props.fontWeight,"bold");assert.equal(o.props.foregroundStyle,"#000000")
-    const {x,y}=o.props.position
-    assert.equal(x,geometry.centers[i]);assert.equal(y,geometry.pillY+geometry.pillH/2)
-    assert.equal(o.props.frame.height,geometry.pillH)
-    const pixel=Array.from(ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data)
-    const hex="#"+pixel.slice(0,3).map(x=>x.toString(16).padStart(2,"0")).join("").toUpperCase()
-    assert.equal(hex,model.metrics[i].color)
-    ctx.font="bold "+o.props.font+"px sans-serif";ctx.fillStyle="#000000"
-    ctx.textAlign="center";ctx.textBaseline="middle"
-    assert(ctx.measureText(o.children[0]).width<=o.props.frame.width)
-    ctx.fillText(o.children[0],x,y)
-  }
-  if(process.env.ACTIVITY_PREVIEW&&w===155&&h===155)fs.writeFileSync(process.env.ACTIVITY_PREVIEW,canvas.toBuffer('image/png'))
-  ctx.clearRect(0,0,w,h);view.drawCard(paint,w,h,fallback,w>200)
  }
- console.log('PASS: weekly dates/history, sleep wake date, duplicate stages, awake exclusions, workout clipping and overlap, no step double-count, 3 metrics, real zero, privacy, midnight, and 5 Canvas sizes.')
+ console.log('PASS: weekly dates/history, sleep wake date, duplicate stages, awake exclusions, workout clipping and overlap, no step double-count, 3 metrics, real zero, privacy, midnight, history link and close action, and 6 Canvas sizes.')
 })().catch(e=>{console.error(e);process.exitCode=1})

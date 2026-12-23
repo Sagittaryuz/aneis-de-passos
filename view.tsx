@@ -1,5 +1,5 @@
-import {Canvas,ZStack,Link,Rectangle,Image,Text} from "scripting"
-import {metrics,metricValue,pillValue,progress,type Report,type Values} from "./activity"
+import {Canvas,ZStack,Link,Rectangle,Image} from "scripting"
+import {metrics,metricValue,progress,type Report,type Values} from "./activity"
 
 import {assetsBackground} from "./background"
 
@@ -77,25 +77,20 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
   ctx.restore()
 }
 const outerRadius=.434, ringHalfStroke=.053;
-const ringTopExtent=outerRadius+ringHalfStroke;
-const ringBottomExtent=outerRadius*Math.SQRT1_2+ringHalfStroke;
 const compactExtent=outerRadius+.04;
-const compactBottom=outerRadius*Math.SQRT1_2+.04;
-// Same 146-point grid and fit as Popular Scripting (Ativos), with the
-// first and last visible rows inset from the vertically centered content band.
+const bottomExtent=.396; // Outer cap plus room for the steps goal below it.
 export function compactLayout(w:number,h:number){
-  const s=Math.max(0,Math.min(1,(w-12)/146,(h-16)/146)),scaleY=Math.max(0,(h-16)/146);
-  const contentW=146*s,pad=(w-contentW)/2,top=8+5*scaleY,bottom=8+141*scaleY;
-  const dayRadius=5.3*s,miniDiameter=11*s,letterY=top+dayRadius;
-  const miniY=letterY+13.1*s,ringTop=miniY+miniDiameter*ringTopExtent+2.2*s;
-  const fittedDiameter=Math.max(0,Math.min(contentW/(2*compactExtent),(bottom-ringTop)/(compactExtent+compactBottom)));
-  const diameter=fittedDiameter*.96,cy=ringTop+diameter*compactExtent;
-  return {scale:s,pad,contentW,top,bottom,letterY,dayRadius,miniY,miniDiameter,diameter,cy};
+  const sideInset=6;
+  const verticalScale=Math.max(0,(h-16)/146);
+  const top=w<=200?8+5*verticalScale:12.5;
+  const bottom=w<=200?8+141*verticalScale:h-12;
+  const diameter=Math.max(0,Math.min((w-2*sideInset)/(2*compactExtent),(bottom-top)/(compactExtent+bottomExtent)));
+  const cy=(top+bottom+diameter*(compactExtent-bottomExtent))/2;
+  return {diameter,cy};
 }
-// Measured shortfall of compact goal ink on iPhone in 1.5.32 (164 pt, 3x).
-// Apply in widget coordinates independently of the host's baseline convention.
+// Scale the tested goal offsets from the previous 164-point layout.
 const goalDropPixels={stepCount:16,activeEnergyBurned:13,sleepAnalysis:15} as const;
-const referenceDiameter=compactLayout(164,164).diameter;
+const referenceDiameter=131;
 export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number){
   const start=Math.PI*.75,sweep=Math.PI*1.5,end=start+ratio*sweep;
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
@@ -150,7 +145,6 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   ctx.restore();
   return end;
 }
-const weekLabels=["D","S","T","Q","Q","S","S"]
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
 function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",weight=400,maxWidth=Infinity,centerInk:boolean|"bottom"=false){
@@ -185,95 +179,35 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
   ctx.restore()
   return width*fit
 }
-// Largest diameter that fits the actual 270-degree arc between header and pills.
-export function cardLayout(w:number,h:number,wide=w>200,large=wide&&h>240,missing=false){
-  const scale=Math.max(.45,Math.min(w,h)/160);
-  // Same centered content frame as Ativos: 6 pt horizontal minimum,
-  // Same lateral fit as Ativos; vertical insets match the visible ink in the iOS comparison.
-  const designWidth=wide?304:146,designHeight=large?201:146;
-  const marketScale=Math.max(0,Math.min(1,(w-12)/designWidth,(h-16)/designHeight));
-  const contentW=designWidth*marketScale,pad=(w-contentW)/2;
-  const edgeY=12.5,edgeBottom=12;
-  const legendH=(missing?31:23)*scale,pillH=11.5*scale,pillY=h-edgeBottom-legendH;
-  const ringTop=edgeY+36*scale,ringBottom=pillY-5*scale;
-  const diameter=Math.max(0,Math.min((w-2*pad)/.974,(ringBottom-ringTop)/.85));
-  const miniDiameter=Math.min(contentW/7*.74,19*scale);
-  const weekBottom=edgeY+miniDiameter*ringTopExtent+22*scale;
-  const letterY=edgeY+5.7*scale,miniY=weekBottom-miniDiameter*ringTopExtent;
-  // Center the visible arc, not the containing circle: the rings open at the bottom.
-  const cy=(weekBottom+pillY)/2+diameter*(ringTopExtent-ringBottomExtent)/2;
-  const gap=4*scale,columnWidth=(contentW-2*gap)/3;
-  const pillW=Math.min(columnWidth,44*scale);
-  const centers=[pad+pillW/2,w/2,w-pad-pillW/2];
-  return {scale,pad,edgeY,edgeBottom,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY,letterY,weekBottom,ringTopExtent,ringBottomExtent};
-}
-export const weekdayCircleColor="#F7114E";
-const weekdayInk="#FFFFFF";
-export function drawCard(ctx:any,w:number,h:number,data:Report,wide:boolean,large=wide&&h>240){
-  if(!wide){
-    const g=compactLayout(w,h),{scale:s,pad,contentW,letterY,dayRadius,miniY,miniDiameter,diameter,cy}=g;
-    const column=contentW/7;
-    data.week.forEach((day,i)=>{
-      const edge=Math.max(dayRadius,miniDiameter*ringTopExtent)+4*s;
-      const x=pad+edge+i*(contentW-2*edge)/6,active=+day.date===+data.today.date,future=day.date>data.today.date;
-      if(active){ctx.fillStyle=weekdayCircleColor;ctx.beginPath();ctx.arc(x,letterY,dayRadius,0,Math.PI*2);ctx.fill()}
-      label(ctx,weekLabels[i],x,letterY,7.2*s,weekdayInk,"center",700,column*.84,true);
-      drawRings(ctx,day.values,x,miniY,miniDiameter,false,future,false,true);
-    });
-    if(diameter>0){
-      drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true);
-      // The three pairs of round caps share the same 45-degree diagonal.
-      const goalWidth=2*diameter*((outerRadius-.20)*Math.SQRT1_2-.04)-3*s;
-      metrics.forEach((m,i)=>{
-        const value=data.today.values[m.slot];
-        const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
-        const steps=m.type==="stepCount";
-        const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
-        const width=steps?2*r*Math.SQRT1_2-stroke-3*s:goalWidth;
-        const drop=goalDropPixels[m.type]*diameter/(3*referenceDiameter);
-        label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
-        const excess=extraLap(value,m.goal);
-        const end=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
-        const side=stroke*.60;
-        const x=w/2+r*Math.cos(end),y=cy+r*Math.sin(end);
-        ctx.drawImage({systemName:m.symbol,tintColor:excess>0?"#FFFFFF":ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
-      });
-    }
-    return;
-  }
-  const missing=data.today.values.some(v=>v===null);
-  const {scale:s,pad,edgeY,edgeBottom,contentW,pillH,pillY,pillW,columnWidth,centers,diameter,cy,miniDiameter,miniY,letterY}=cardLayout(w,h,wide,large,missing);
-  const left=pad,column=contentW/7;
-  data.week.forEach((day,i)=>{
-    const x=left+(i+.5)*column,active=+day.date===+data.today.date;
-    const future=day.date>data.today.date;
-    if(active){ctx.fillStyle=weekdayCircleColor;ctx.beginPath();ctx.arc(x,letterY,5.7*s,0,Math.PI*2);ctx.fill()}
-    label(ctx,weekLabels[i],x,letterY,8*s,weekdayInk,"center",700,column*.84,true);
-    if(diameter>0)drawRings(ctx,day.values,x,miniY,miniDiameter,false,future,false,true);
-  });
-  if(diameter>0)drawRings(ctx,data.today.values,w/2,cy,diameter,true);
+export function drawCard(ctx:any,w:number,h:number,data:Report){
+  const {diameter,cy}=compactLayout(w,h);
+  if(diameter<=0)return;
+  const s=diameter/referenceDiameter;
+  drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true);
+  // The three pairs of round caps share the same 45-degree diagonal.
+  const goalWidth=2*diameter*((outerRadius-.20)*Math.SQRT1_2-.04)-3*s;
   metrics.forEach((m,i)=>{
-    const center=centers[i],x=center-pillW/2,r=Math.min(pillW,pillH)/2;
-    ctx.fillStyle=m.color;ctx.beginPath();
-    ctx.arc(x+r,pillY+r,r,Math.PI/2,Math.PI*1.5);
-    ctx.arc(x+pillW-r,pillY+r,r,Math.PI*1.5,Math.PI*2.5);
-    ctx.closePath();ctx.fill();
-    label(ctx,pillValue(m,data.today.values[m.slot]),center,pillY+18.4*s,8.2*s,m.color,"center",400,columnWidth-4*s);
+    const value=data.today.values[m.slot];
+    const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
+    const steps=m.type==="stepCount";
+    const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
+    const width=steps?2*r*Math.SQRT1_2-stroke-3*s:goalWidth;
+    const drop=goalDropPixels[m.type]*diameter/(3*referenceDiameter);
+    label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
+    const excess=extraLap(value,m.goal);
+    const end=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
+    const side=stroke*.60;
+    const x=w/2+r*Math.cos(end),y=cy+r*Math.sin(end);
+    ctx.drawImage({systemName:m.symbol,tintColor:excess>0?"#FFFFFF":ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
   });
-  if(missing)
-    label(ctx,"Toque para conferir Saúde",w/2,h-edgeBottom-2.7*s,6*s,"#B0B1B7","center",400,w*.86);
 }
-export function ActivityView({data,width,height,wide=width>200,large=wide&&height>240,link}:{data:Report;width:number;height:number;wide?:boolean;large?:boolean;link?:string}){
+export function ActivityView({data,width,height,link}:{data:Report;width:number;height:number;link?:string}){
   const frame={width,height},background=marketBackground()
-  const {scale,pillH,pillW,pillY,centers}=cardLayout(width,height,wide,large,data.today.values.some(v=>v===null))
   const description=metrics.map(m=>m.name+": "+(data.today.values[m.slot]===null?"sem leitura":metricValue(m,data.today.values[m.slot]!))).join(", ")
   return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
-    <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data,wide,large)}/>
-    {wide?metrics.map((m,i)=><Text key={m.type} font={7.2*scale} fontWeight="bold" foregroundStyle="#000000"
-      lineLimit={1} minScaleFactor={.75} frame={{width:pillW-4*scale,height:pillH}}
-      position={{x:centers[i],y:pillY+pillH/2}}>{m.name.toUpperCase()}</Text>):null}
-    {link?<Link url={link} accessibilityLabel={description+". Abrir Anéis de Passos"} frame={frame}>
+    <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data)}/>
+    {link?<Link url={link} accessibilityLabel={description+". Abrir histórico da semana"} frame={frame}>
       <Rectangle fill="black" opacity={.001} frame={frame}/>
     </Link>:null}
   </ZStack>
