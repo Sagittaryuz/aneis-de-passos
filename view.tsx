@@ -91,16 +91,29 @@ export function compactLayout(w:number,h:number){
 // Scale the tested goal offsets from the previous 164-point layout.
 const goalDropPixels={stepCount:16,activeEnergyBurned:13,sleepAnalysis:15} as const;
 const referenceDiameter=131;
-export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number){
-  const start=Math.PI*.75,sweep=Math.PI*1.5,end=start+ratio*sweep;
+export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number,extra=false){
+  const start=Math.PI*.75,sweep=Math.PI*1.5,finish=start+sweep,end=start+ratio*sweep;
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
   const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
-  // Anchor the trailing edge to progress. A tiny segment cannot fit
-  // the whole value, so keep it readable by using the adjacent dark track.
-  const iconClear=stroke*.58/r;
-  const before=end-iconClear-half-margin;
-  const angle=before-half>=start-cap+margin?before:end+iconClear+half+margin;
-  return {angle,end,fit,cap,direction:Math.sin(angle)>0?-1:1};
+  const separation=half+stroke*.58/r+margin;
+  // The baseline reads in opposite directions above and below the center.
+  // Place the icon at the leading edge of that baseline in each region.
+  const regions=[
+    {from:start,to:Math.PI,direction:-1},
+    {from:Math.PI,to:2*Math.PI,direction:1},
+    {from:2*Math.PI,to:finish,direction:-1}
+  ];
+  const anchor=extra?start:end;
+  const candidates=(extra?regions.slice(0,1):regions).flatMap(({from,to,direction})=>{
+    const min=Math.max(from,start+(direction===1?separation:half));
+    const max=Math.min(to,finish-(direction===1?half:separation));
+    if(min>max)return [];
+    const angle=Math.min(max,Math.max(min,anchor+direction*separation));
+    return [{angle,iconAngle:angle-direction*separation,direction}];
+  });
+  const placement=candidates.reduce((best,next)=>
+    Math.abs(next.iconAngle-anchor)<Math.abs(best.iconAngle-anchor)?next:best);
+  return {...placement,end,fit,cap};
 }
 // Scripting's Canvas takes a numeric system font. A very short
 // same-color pass adds visual weight without moving the measured glyph.
@@ -117,9 +130,8 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
   const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
   const width=widths.reduce((a,b)=>a+b,0);
-  // After the goal, anchor the icon and total together at the first
-  // point of the ring. Only the painted progress follows the extra lap.
-  const {fit,cap,end,angle,direction}=arcLabelPlacement(r,stroke,excess>0?0:ratio,width);
+  // The extra lap keeps the pair near the origin; progress follows the value.
+  const {fit,cap,end,angle,iconAngle,direction}=arcLabelPlacement(r,stroke,ratio,width,excess>0);
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
     const char=chars[i],advance=widths[i]*fit,a=angle+direction*(offset+advance/2)/r;
@@ -143,7 +155,7 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
     ctx.restore();
   }
   ctx.restore();
-  return end;
+  return {iconAngle,iconOnFill:ratio>0&&iconAngle<=end};
 }
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
@@ -195,10 +207,10 @@ export function drawCard(ctx:any,w:number,h:number,data:Report){
     const drop=goalDropPixels[m.type]*diameter/(3*referenceDiameter);
     label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
     const excess=extraLap(value,m.goal);
-    const end=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
+    const {iconAngle,iconOnFill}=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
     const side=stroke*.60;
-    const x=w/2+r*Math.cos(end),y=cy+r*Math.sin(end);
-    ctx.drawImage({systemName:m.symbol,tintColor:excess>0?"#FFFFFF":ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
+    const x=w/2+r*Math.cos(iconAngle),y=cy+r*Math.sin(iconAngle);
+    ctx.drawImage({systemName:m.symbol,tintColor:excess>0?"#FFFFFF":iconOnFill?"#101010":m.color},x-side/2,y-side/2,side,side);
   });
 }
 export function ActivityView({data,width,height,link}:{data:Report;width:number;height:number;link?:string}){

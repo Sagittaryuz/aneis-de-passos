@@ -360,11 +360,15 @@ function run(host={}){
         lastTop=t;
       });
     }
-    const placement=[0,.05,.3,.5,.8,1].map(p=>view.arcLabelPlacement(40,11,p,31));
-    assert(placement[5].angle-placement[2].angle>Math.PI*.9,"labels travel with progress");
-    for(const [i,p] of [.3,.5,.8,1].entries()){
-      const a=placement[i+2];
-      assert(a.angle+31*a.fit/80<a.end-11*.5/40&&Math.abs(a.end-Math.PI*(.75+1.5*p))<1e-9);
+    for(const radius of [.434,.334,.234])for(const width of [.01,.4,1,2,10]){
+      const start=Math.PI*.75,finish=Math.PI*2.25;
+      for(let step=0;step<=100;step++){
+        const a=view.arcLabelPlacement(radius,.08,step/100,width);
+        const half=width*a.fit/(2*radius);
+        assert(a.angle-half>=start-1e-7&&a.angle+half<=finish+1e-7);
+        assert(a.iconAngle>=start-1e-7&&a.iconAngle<=finish+1e-7);
+        assert((a.angle-a.iconAngle)*a.direction>half,'icon precedes value');
+      }
     }
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
     const small=view.ActivityView({data:v,width:w,height:h});
@@ -378,6 +382,7 @@ function run(host={}){
       ["goal",[800,10000,480]],
       ["sleep-813",[46,1157,493]],
       ["sleep-926",[3,63,566]],
+      ["screenshot",[49,1227,648]],
       ["sleep-1049",[49,1227,649]],
       ["just-over",[801,10001,493]],
       ["room",[1400,17500,840]],
@@ -388,17 +393,19 @@ function run(host={}){
       ["large-values",[150000,123456789,98765]],
     ]){
       const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[];
-      const firstInk=[Infinity,Infinity,Infinity],lastInk=[0,0,0];
+      const reading=[[],[],[]],iconAngles=[];
+      const start=Math.PI*.75;
+      const unwrap=(y,x)=>(Math.atan2(y,x)-start+2*Math.PI+1e-8)%(2*Math.PI)+start-1e-8;
       const paint=new Proxy(ctx,{get(t,k){
         if(k==="drawImage")return (icon,x,y,sw,sh)=>{
           assert(x>=0&&y>=0&&x+sw<=w&&y+sh<=h);
           const i=icons.length,m=model.metrics[i],r=g.diameter*(.434-i*.10);
           const extra=data[m.slot]>m.goal;
-          const end=Math.PI*(.75+1.5*(extra?0:model.progress(data[m.slot],m.goal)));
           if(extra)assert.equal(icon.tintColor,'#FFFFFF');
           assert(Math.abs(sw-stroke*.60)<1e-6);
-          assert(Math.abs(x+sw/2-(w/2+r*Math.cos(end)))<1e-6);
-          assert(Math.abs(y+sh/2-(g.cy+r*Math.sin(end)))<1e-6);
+          const dx=x+sw/2-w/2,dy=y+sh/2-g.cy;
+          assert(Math.abs(Math.hypot(dx,dy)-r)<1e-6,'icon is on its own ring');
+          iconAngles.push(unwrap(dy,dx));
           icons.push(icon.systemName);
         };
         if(k==="fillText")return (ch,x,y)=>{
@@ -412,16 +419,12 @@ function run(host={}){
             const metric=model.metrics[idx],value=data[metric.slot];
             assert.equal(t.textAlign,'center');
             assert.equal(ch.length,1,'one curved glyph per anchor');
-            if(value>metric.goal||(name==="sleep-813"&&metric.slot===0)){
-              const start=Math.PI*.75;
-              let a=Math.atan2(yy-g.cy,xx-w/2);
-              if(a<start-.25)a+=2*Math.PI;
-              const anchor=start+(value>metric.goal?0:1.5*Math.PI*value/metric.goal);
-              firstInk[idx]=Math.min(firstInk[idx],(a-anchor)*r-width/2);
-              lastInk[idx]=Math.max(lastInk[idx],a-start+width/(2*r));
-              assert(Math.abs((xx-w/2)*m.a+(yy-g.cy)*m.b)<1e-3,'tangent to ring');
-              assert.equal(t.fillStyle.toUpperCase(),"#FFFFFF");
-            }
+            const angle=unwrap(yy-g.cy,xx-w/2);
+            const direction=Math.sign(-(yy-g.cy)*m.a+(xx-w/2)*m.b);
+            assert(angle>=start-1e-6&&angle<=Math.PI*2.25+1e-6);
+            assert(Math.abs((xx-w/2)*m.a+(yy-g.cy)*m.b)<1e-3,'tangent to ring');
+            if(value>metric.goal)assert.equal(t.fillStyle.toUpperCase(),"#FFFFFF");
+            reading[idx].push({angle,direction,half:width/(2*r)});
             glyphs[idx].push(ch);fills.push(t.fillStyle.toUpperCase());
           }
           return t.fillText(ch,x,y)
@@ -434,23 +437,18 @@ function run(host={}){
       const wanted=model.metrics.map(m=>data[m.slot]===null?"–":model.metricValue(m,data[m.slot]).replace(/ /g,"").toUpperCase());
       assert.deepEqual(glyphs.map(z=>z.join("")),Array.from(wanted));
       for(const [i,metric] of model.metrics.entries()){
-        const total=data[metric.slot];
-        if(total<=metric.goal&&!(name==="sleep-813"&&metric.slot===0))continue;
-        const radius=g.diameter*(.434-i*.10);
-        const reference=view.arcLabelPlacement(radius,stroke,0,10);
-        const gap=(reference.angle-reference.end)*radius-5;
-        assert(Math.abs(firstInk[i]-gap)<.08*stroke,"same icon clearance as the first lap");
-        assert(firstInk[i]>stroke*.30,"value clears icon");
-        if(total<=metric.goal)continue;
-        const span=((total%metric.goal)/metric.goal||1)*1.5*Math.PI;
-        if(["sleep-813","just-over","next-short"].includes(name))assert(lastInk[i]>span);
-        if(["room","two-laps"].includes(name))assert(lastInk[i]<span);
+        const total=data[metric.slot],points=reading[i],iconAngle=iconAngles[i];
+        assert(iconAngle>=start-1e-7&&iconAngle<=Math.PI*2.25+1e-7);
+        points.forEach(({angle,direction,half},j)=>{
+          assert((angle-iconAngle)*direction>half,'icon precedes each glyph in its reading direction');
+          if(j>0)assert((angle-points[j-1].angle)*direction>0,'glyphs follow the reading direction');
+        });
+        if(total>metric.goal)assert(Math.min(...points.map(p=>p.angle))<start+.3,'extra lap remains near the origin');
       }
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);
       assert(shadows.length>0&&shadows.every(offset=>Math.abs(offset-stroke*.79*.046)<1e-7));
       if(name==="empty"||name==="missing")assert(fills.every(f=>f==="#FFFFFF"));
-      if(name==="filled")assert(fills.every(f=>f==="#101010"));
-      if(process.env.ACTIVITY_PREVIEW&&name==="sleep-926"){
+      if(process.env.ACTIVITY_PREVIEW&&name==="screenshot"){
         fs.writeFileSync(process.env.ACTIVITY_PREVIEW+"-"+w+"x"+h+".png",canvas.toBuffer("image/png"));
       }
     }
