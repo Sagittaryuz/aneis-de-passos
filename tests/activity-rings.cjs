@@ -462,6 +462,10 @@ function run(host={}){
         const span=1.5*Math.PI*fraction;
         const capCenter=start+span-(extra?Math.min(stroke/(2*radius),span):0);
         assert(Math.abs(iconAngle-capCenter)<1e-7,'icon is centered on the visible round cap');
+        if(name==="screenshot"&&metric.type==="sleepAnalysis"){
+          assert(points.every(({angle,half})=>angle-half>=start-1e-6&&angle+half<iconAngle),
+            '10h48 fits between the start of the extra lap and its cap');
+        }
       }
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);
       assert(shadows.length>0&&shadows.every(offset=>Math.abs(offset-stroke*.79*.046)<1e-7));

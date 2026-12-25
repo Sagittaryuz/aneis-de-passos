@@ -101,10 +101,12 @@ export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:numb
   const separation=half+stroke*.58/r+margin;
   const iconAngle=extra>0?lapCapAngle(start,sweep*extra,r,stroke):end;
   const before=iconAngle-separation,after=iconAngle+separation;
-  // Anchor the icon on the cap and choose the reading direction for the value.
-  // Near either endpoint, use the side that fits within the track.
+  // A short extra lap can hold the value on its left flank, even when the
+  // text center sits just above horizontal. Keep the usual orientation
+  // farther around the ring, where reversing it would turn the text over.
   const beforeFits=before-half>=start,afterFits=after+half<=finish;
-  const direction=beforeFits&&(!afterFits||Math.sin(before)>0)?-1:1;
+  const fitsOnLeftFlank=extra>0&&before<=Math.PI*1.125;
+  const direction=beforeFits&&(!afterFits||Math.sin(before)>0||fitsOnLeftFlank)?-1:1;
   return {angle:iconAngle+direction*separation,iconAngle,direction,end,fit,cap};
 }
 // Scripting's Canvas takes a numeric system font. A very short
