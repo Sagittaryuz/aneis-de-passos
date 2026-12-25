@@ -100,13 +100,9 @@ export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:numb
   const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
   const separation=half+stroke*.58/r+margin;
   const iconAngle=extra>0?lapCapAngle(start,sweep*extra,r,stroke):end;
-  const before=iconAngle-separation,after=iconAngle+separation;
-  // A short extra lap can hold the value on its left flank, even when the
-  // text center sits just above horizontal. Keep the usual orientation
-  // farther around the ring, where reversing it would turn the text over.
-  const beforeFits=before-half>=start,afterFits=after+half<=finish;
-  const fitsOnLeftFlank=extra>0&&before<=Math.PI*1.125;
-  const direction=beforeFits&&(!afterFits||Math.sin(before)>0||fitsOnLeftFlank)?-1:1;
+  // All three rings read forward from the cap, including on extra laps.
+  // At the end of the track, use the side that keeps the value in the arc.
+  const direction=iconAngle+separation+half<=finish?1:-1;
   return {angle:iconAngle+direction*separation,iconAngle,direction,end,fit,cap};
 }
 // Scripting's Canvas takes a numeric system font. A very short
@@ -137,13 +133,12 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
     // One low-opacity pass, less than half a point at typical 2x2 sizes.
     ctx.fillStyle=onFill?"rgba(0,0,0,0.23)":"rgba(0,0,0,0.39)";
     ctx.fillText(char,0,size*.046);
-    const dark=excess>0;
-    if(crosses||dark){
+    if(crosses){
       ctx.fillStyle="#101010";
-      const outline=size*(dark?.10:.070);
+      const outline=size*.070;
       for(const [dx,dy] of [[-outline,0],[outline,0],[0,-outline],[0,outline]])ctx.fillText(char,dx,dy);
     }
-    ctx.fillStyle=onFill&&!dark?"#101010":"#FFFFFF";
+    ctx.fillStyle=onFill?"#101010":"#FFFFFF";
     boldInk(ctx,char,0,0,size);
     ctx.restore();
   }
@@ -203,7 +198,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report){
     const iconAngle=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
     const side=stroke*.60;
     const x=w/2+r*Math.cos(iconAngle),y=cy+r*Math.sin(iconAngle);
-    ctx.drawImage({systemName:m.symbol,tintColor:excess>0?"#FFFFFF":ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
+    ctx.drawImage({systemName:m.symbol,tintColor:ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
   });
 }
 export function ActivityView({data,width,height,link}:{data:Report;width:number;height:number;link?:string}){

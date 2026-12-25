@@ -371,6 +371,8 @@ function run(host={}){
         assert(a.iconAngle>=start-1e-7&&a.iconAngle<=finish+1e-7);
         const gap=((a.angle-a.iconAngle)*a.direction-half)*radius;
         assert(Math.abs(gap-.08*.74)<1e-7,'icon precedes value with the same gap');
+        const clockwiseFits=a.iconAngle+2*half+gap/radius<=finish+1e-9;
+        assert.equal(a.direction,clockwiseFits?1:-1,'same reading rule on every ring and lap');
       }
     }
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
@@ -403,8 +405,7 @@ function run(host={}){
         if(k==="drawImage")return (icon,x,y,sw,sh)=>{
           assert(x>=0&&y>=0&&x+sw<=w&&y+sh<=h);
           const i=icons.length,m=model.metrics[i],r=g.diameter*(.434-i*.10);
-          const extra=data[m.slot]>m.goal;
-          if(extra)assert.equal(icon.tintColor,'#FFFFFF');
+          if(data[m.slot]>0)assert.equal(icon.tintColor,'#101010','same cap contrast on every lap');
           assert(Math.abs(sw-stroke*.60)<1e-6);
           const dx=x+sw/2-w/2,dy=y+sh/2-g.cy;
           assert(Math.abs(Math.hypot(dx,dy)-r)<1e-6,'icon is on its own ring');
@@ -436,7 +437,7 @@ function run(host={}){
             const direction=Math.sign(-(yy-g.cy)*m.a+(xx-w/2)*m.b);
             assert(angle>=start-1e-6&&angle<=Math.PI*2.25+1e-6);
             assert(Math.abs((xx-w/2)*m.a+(yy-g.cy)*m.b)<1e-3,'tangent to ring');
-            if(value>metric.goal)assert.equal(t.fillStyle.toUpperCase(),"#FFFFFF");
+            if(value>metric.goal)assert.equal(t.fillStyle.toUpperCase(),"#101010",'same label contrast over the colored track on every lap');
             reading[idx].push({angle,direction,half:width/(2*r)});
             glyphs[idx].push(ch);fills.push(t.fillStyle.toUpperCase());
           }
@@ -462,9 +463,9 @@ function run(host={}){
         const span=1.5*Math.PI*fraction;
         const capCenter=start+span-(extra?Math.min(stroke/(2*radius),span):0);
         assert(Math.abs(iconAngle-capCenter)<1e-7,'icon is centered on the visible round cap');
-        if(name==="screenshot"&&metric.type==="sleepAnalysis"){
-          assert(points.every(({angle,half})=>angle-half>=start-1e-6&&angle+half<iconAngle),
-            '10h48 fits between the start of the extra lap and its cap');
+        if(name==="screenshot"){
+          assert(points.every(({direction})=>direction===1),
+            'all three values read clockwise from their icons in the screenshot');
         }
       }
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);
