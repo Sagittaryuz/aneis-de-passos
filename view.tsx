@@ -22,10 +22,13 @@ function extraLap(value:number|null,goal:number){
   if(value===null||value<=goal)return 0
   return (value%goal)/goal||1
 }
+function lapCapAngle(start:number,span:number,r:number,stroke:number){
+  return start+span-Math.min(stroke/(2*r),span)
+}
 function drawLapContact(ctx:any,cx:number,cy:number,r:number,stroke:number,start:number,span:number){
   // The complete ring already supplies the exact lap color. Trace only
   // the contact shadow, starting at the measured rounded tip.
-  const half=stroke/2,cap=Math.min(half/r,span),base=start+span-cap
+  const half=stroke/2,base=lapCapAngle(start,span,r,stroke),cap=start+span-base
   const layers=stroke<4?4:9,steps=stroke<4?8:16
   const edge=Array.from({length:steps+1},(_,i)=>{
     const t=Math.PI*i/steps,bulge=Math.sin(t)
@@ -91,11 +94,20 @@ export function compactLayout(w:number,h:number){
 // Scale the tested goal offsets from the previous 164-point layout.
 const goalDropPixels={stepCount:16,activeEnergyBurned:13,sleepAnalysis:15} as const;
 const referenceDiameter=131;
-export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number,extra=false){
+export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number,extra=0){
   const start=Math.PI*.75,sweep=Math.PI*1.5,finish=start+sweep,end=start+ratio*sweep;
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
   const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
   const separation=half+stroke*.58/r+margin;
+  if(extra>0){
+    const iconAngle=lapCapAngle(start,sweep*extra,r,stroke);
+    const before=iconAngle-separation,after=iconAngle+separation;
+    // Keep the icon on the cap. Use the adjoining track when the new lap
+    // is too short to fit the value on the side toward the start.
+    const beforeFits=before-half>=start,afterFits=after+half<=finish;
+    const direction=beforeFits&&(!afterFits||Math.sin(before)>0)?-1:1;
+    return {angle:iconAngle+direction*separation,iconAngle,direction,end,fit,cap};
+  }
   // The baseline reads in opposite directions above and below the center.
   // Place the icon at the leading edge of that baseline in each region.
   const regions=[
@@ -103,16 +115,15 @@ export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:numb
     {from:Math.PI,to:2*Math.PI,direction:1},
     {from:2*Math.PI,to:finish,direction:-1}
   ];
-  const anchor=extra?start:end;
-  const candidates=(extra?regions.slice(0,1):regions).flatMap(({from,to,direction})=>{
+  const candidates=regions.flatMap(({from,to,direction})=>{
     const min=Math.max(from,start+(direction===1?separation:half));
     const max=Math.min(to,finish-(direction===1?half:separation));
     if(min>max)return [];
-    const angle=Math.min(max,Math.max(min,anchor+direction*separation));
+    const angle=Math.min(max,Math.max(min,end+direction*separation));
     return [{angle,iconAngle:angle-direction*separation,direction}];
   });
   const placement=candidates.reduce((best,next)=>
-    Math.abs(next.iconAngle-anchor)<Math.abs(best.iconAngle-anchor)?next:best);
+    Math.abs(next.iconAngle-end)<Math.abs(best.iconAngle-end)?next:best);
   return {...placement,end,fit,cap};
 }
 // Scripting's Canvas takes a numeric system font. A very short
@@ -130,8 +141,7 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
   const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
   const width=widths.reduce((a,b)=>a+b,0);
-  // The extra lap keeps the pair near the origin; progress follows the value.
-  const {fit,cap,end,angle,iconAngle,direction}=arcLabelPlacement(r,stroke,ratio,width,excess>0);
+  const {fit,cap,end,angle,iconAngle,direction}=arcLabelPlacement(r,stroke,ratio,width,excess);
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
     const char=chars[i],advance=widths[i]*fit,a=angle+direction*(offset+advance/2)/r;

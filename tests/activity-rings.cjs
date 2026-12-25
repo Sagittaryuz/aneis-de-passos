@@ -362,12 +362,14 @@ function run(host={}){
     }
     for(const radius of [.434,.334,.234])for(const width of [.01,.4,1,2,10]){
       const start=Math.PI*.75,finish=Math.PI*2.25;
-      for(let step=0;step<=100;step++){
-        const a=view.arcLabelPlacement(radius,.08,step/100,width);
+      for(const extraLap of [false,true])for(let step=0;step<=100;step++){
+        const fraction=step/100;
+        const a=view.arcLabelPlacement(radius,.08,extraLap?1:fraction,width,extraLap?fraction:0);
         const half=width*a.fit/(2*radius);
         assert(a.angle-half>=start-1e-7&&a.angle+half<=finish+1e-7);
         assert(a.iconAngle>=start-1e-7&&a.iconAngle<=finish+1e-7);
-        assert((a.angle-a.iconAngle)*a.direction>half,'icon precedes value');
+        const gap=((a.angle-a.iconAngle)*a.direction-half)*radius;
+        assert(Math.abs(gap-.08*.74)<1e-7,'icon precedes value with the same gap');
       }
     }
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
@@ -407,6 +409,16 @@ function run(host={}){
           assert(Math.abs(Math.hypot(dx,dy)-r)<1e-6,'icon is on its own ring');
           iconAngles.push(unwrap(dy,dx));
           icons.push(icon.systemName);
+          if(process.env.ACTIVITY_PREVIEW&&name==="screenshot"){
+            const mark={"figure.walk":"•","flame.fill":"◆","moon.fill":"☾"}[icon.systemName];
+            t.save();
+            t.fillStyle=icon.tintColor;
+            t.font=sw+"px sans-serif";
+            t.textAlign="center";
+            t.textBaseline="middle";
+            t.fillText(mark,x+sw/2,y+sh/2);
+            t.restore();
+          }
         };
         if(k==="fillText")return (ch,x,y)=>{
           const m=t.getTransform(),xx=m.a*x+m.c*y+m.e,yy=m.b*x+m.d*y+m.f;
@@ -443,7 +455,12 @@ function run(host={}){
           assert((angle-iconAngle)*direction>half,'icon precedes each glyph in its reading direction');
           if(j>0)assert((angle-points[j-1].angle)*direction>0,'glyphs follow the reading direction');
         });
-        if(total>metric.goal)assert(Math.min(...points.map(p=>p.angle))<start+.3,'extra lap remains near the origin');
+        if(total>metric.goal){
+          const radius=g.diameter*(.434-i*.10);
+          const span=1.5*Math.PI*((total%metric.goal)/metric.goal||1);
+          const capCenter=start+span-Math.min(stroke/(2*radius),span);
+          assert(Math.abs(iconAngle-capCenter)<1e-7,'extra-lap icon is centered on the visible round cap');
+        }
       }
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);
       assert(shadows.length>0&&shadows.every(offset=>Math.abs(offset-stroke*.79*.046)<1e-7));
