@@ -95,14 +95,14 @@ export function compactLayout(w:number,h:number){
 const goalDropPixels={stepCount:16,activeEnergyBurned:13,sleepAnalysis:15} as const;
 const referenceDiameter=131;
 export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number,extra=0){
-  const start=Math.PI*.75,sweep=Math.PI*1.5,finish=start+sweep,end=start+ratio*sweep;
+  const start=Math.PI*.75,sweep=Math.PI*1.5,end=start+ratio*sweep;
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
   const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
   const separation=half+stroke*.58/r+margin;
   const iconAngle=extra>0?lapCapAngle(start,sweep*extra,r,stroke):end;
-  // All three rings read forward from the cap, including on extra laps.
-  // At the end of the track, use the side that keeps the value in the arc.
-  const direction=iconAngle+separation+half<=finish?1:-1;
+  // Prefer the filled part of the current lap. A short fill uses the
+  // adjoining track while the icon stays on the cap.
+  const direction=iconAngle-separation-half>=start?-1:1;
   return {angle:iconAngle+direction*separation,iconAngle,direction,end,fit,cap};
 }
 // Scripting's Canvas takes a numeric system font. A very short

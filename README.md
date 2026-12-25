@@ -1,10 +1,10 @@
-# Anéis de Passos 1.5.45
+# Anéis de Passos 1.5.46
 
 O total da noite soma os blocos de sono separados por um despertar registrado no Saúde, mesmo quando ele dura mais de 90 minutos. O tempo acordado fica fora da soma. Um intervalo longo sem registro de despertar ainda separa sessões.
 
 A volta adicional mantém a cor original de cada aro. O realce na ponta arredondada e a sombra de contato logo à frente separam as voltas. Em todos os anéis, o ícone fica no centro da ponta arredondada e vem antes do valor no sentido de leitura. A folga é a mesma na primeira volta e nas seguintes, com o ícone e o valor dentro da faixa do aro.
 
-Os três valores avançam no sentido horário a partir do ícone, de baixo para cima no lado esquerdo. Perto do fim da faixa, o valor usa o lado com espaço disponível. O contraste segue a cor sob o texto em todas as voltas.
+Em todos os anéis, o valor fica no trecho preenchido da volta atual sempre que couber por inteiro. Quando o preenchimento é curto, o valor ocupa a faixa vizinha. O ícone permanece na ponta e vem primeiro na leitura. O contraste segue a cor sob o texto em todas as voltas.
 
 Importe ou atualize pelo GitHub no Scripting. Abra o script uma vez e permita a leitura do app Saúde. O widget médio ou maior dá mais espaço para o painel. Também funciona no pequeno.
 

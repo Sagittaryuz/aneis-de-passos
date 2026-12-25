@@ -371,8 +371,8 @@ function run(host={}){
         assert(a.iconAngle>=start-1e-7&&a.iconAngle<=finish+1e-7);
         const gap=((a.angle-a.iconAngle)*a.direction-half)*radius;
         assert(Math.abs(gap-.08*.74)<1e-7,'icon precedes value with the same gap');
-        const clockwiseFits=a.iconAngle+2*half+gap/radius<=finish+1e-9;
-        assert.equal(a.direction,clockwiseFits?1:-1,'same reading rule on every ring and lap');
+        const fitsInside=a.iconAngle-2*half-.08*.74/radius>=start;
+        assert.equal(a.direction,fitsInside?-1:1,'every ring prefers the filled part when the whole value fits');
       }
     }
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
@@ -463,9 +463,12 @@ function run(host={}){
         const span=1.5*Math.PI*fraction;
         const capCenter=start+span-(extra?Math.min(stroke/(2*radius),span):0);
         assert(Math.abs(iconAngle-capCenter)<1e-7,'icon is centered on the visible round cap');
-        if(name==="screenshot"){
-          assert(points.every(({direction})=>direction===1),
-            'all three values read clockwise from their icons in the screenshot');
+        if(name==="filled"||(name==="screenshot"&&metric.type==="sleepAnalysis")){
+          assert(points.every(({angle,half,direction})=>direction===-1&&angle-half>=start-1e-6&&angle+half<iconAngle),
+            'the whole value stays within the filled part of its current lap');
+        }
+        if(name==="screenshot"&&metric.type==="activeEnergyBurned"){
+          assert(points.every(({direction})=>direction===1),'a short fill uses the adjoining track');
         }
       }
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);
