@@ -99,32 +99,13 @@ export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:numb
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
   const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
   const separation=half+stroke*.58/r+margin;
-  if(extra>0){
-    const iconAngle=lapCapAngle(start,sweep*extra,r,stroke);
-    const before=iconAngle-separation,after=iconAngle+separation;
-    // Keep the icon on the cap. Use the adjoining track when the new lap
-    // is too short to fit the value on the side toward the start.
-    const beforeFits=before-half>=start,afterFits=after+half<=finish;
-    const direction=beforeFits&&(!afterFits||Math.sin(before)>0)?-1:1;
-    return {angle:iconAngle+direction*separation,iconAngle,direction,end,fit,cap};
-  }
-  // The baseline reads in opposite directions above and below the center.
-  // Place the icon at the leading edge of that baseline in each region.
-  const regions=[
-    {from:start,to:Math.PI,direction:-1},
-    {from:Math.PI,to:2*Math.PI,direction:1},
-    {from:2*Math.PI,to:finish,direction:-1}
-  ];
-  const candidates=regions.flatMap(({from,to,direction})=>{
-    const min=Math.max(from,start+(direction===1?separation:half));
-    const max=Math.min(to,finish-(direction===1?half:separation));
-    if(min>max)return [];
-    const angle=Math.min(max,Math.max(min,end+direction*separation));
-    return [{angle,iconAngle:angle-direction*separation,direction}];
-  });
-  const placement=candidates.reduce((best,next)=>
-    Math.abs(next.iconAngle-end)<Math.abs(best.iconAngle-end)?next:best);
-  return {...placement,end,fit,cap};
+  const iconAngle=extra>0?lapCapAngle(start,sweep*extra,r,stroke):end;
+  const before=iconAngle-separation,after=iconAngle+separation;
+  // Anchor the icon on the cap and choose the reading direction for the value.
+  // Near either endpoint, use the side that fits within the track.
+  const beforeFits=before-half>=start,afterFits=after+half<=finish;
+  const direction=beforeFits&&(!afterFits||Math.sin(before)>0)?-1:1;
+  return {angle:iconAngle+direction*separation,iconAngle,direction,end,fit,cap};
 }
 // Scripting's Canvas takes a numeric system font. A very short
 // same-color pass adds visual weight without moving the measured glyph.
@@ -165,7 +146,7 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
     ctx.restore();
   }
   ctx.restore();
-  return {iconAngle,iconOnFill:ratio>0&&iconAngle<=end};
+  return iconAngle;
 }
 // The iOS bridge accepts a number for system font size. A CSS font
 // shorthand silently fell back to the same font size on the iPhone.
@@ -217,10 +198,10 @@ export function drawCard(ctx:any,w:number,h:number,data:Report){
     const drop=goalDropPixels[m.type]*diameter/(3*referenceDiameter);
     label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
     const excess=extraLap(value,m.goal);
-    const {iconAngle,iconOnFill}=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
+    const iconAngle=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
     const side=stroke*.60;
     const x=w/2+r*Math.cos(iconAngle),y=cy+r*Math.sin(iconAngle);
-    ctx.drawImage({systemName:m.symbol,tintColor:excess>0?"#FFFFFF":iconOnFill?"#101010":m.color},x-side/2,y-side/2,side,side);
+    ctx.drawImage({systemName:m.symbol,tintColor:excess>0?"#FFFFFF":ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
   });
 }
 export function ActivityView({data,width,height,link}:{data:Report;width:number;height:number;link?:string}){

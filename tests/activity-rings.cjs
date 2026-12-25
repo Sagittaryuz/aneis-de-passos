@@ -366,6 +366,7 @@ function run(host={}){
         const fraction=step/100;
         const a=view.arcLabelPlacement(radius,.08,extraLap?1:fraction,width,extraLap?fraction:0);
         const half=width*a.fit/(2*radius);
+        if(!extraLap)assert(Math.abs(a.iconAngle-(start+(finish-start)*fraction))<1e-7,'first-lap icon is centered on the round cap');
         assert(a.angle-half>=start-1e-7&&a.angle+half<=finish+1e-7);
         assert(a.iconAngle>=start-1e-7&&a.iconAngle<=finish+1e-7);
         const gap=((a.angle-a.iconAngle)*a.direction-half)*radius;
@@ -455,12 +456,12 @@ function run(host={}){
           assert((angle-iconAngle)*direction>half,'icon precedes each glyph in its reading direction');
           if(j>0)assert((angle-points[j-1].angle)*direction>0,'glyphs follow the reading direction');
         });
-        if(total>metric.goal){
-          const radius=g.diameter*(.434-i*.10);
-          const span=1.5*Math.PI*((total%metric.goal)/metric.goal||1);
-          const capCenter=start+span-Math.min(stroke/(2*radius),span);
-          assert(Math.abs(iconAngle-capCenter)<1e-7,'extra-lap icon is centered on the visible round cap');
-        }
+        const radius=g.diameter*(.434-i*.10);
+        const extra=total>metric.goal;
+        const fraction=extra?((total%metric.goal)/metric.goal||1):model.progress(total,metric.goal);
+        const span=1.5*Math.PI*fraction;
+        const capCenter=start+span-(extra?Math.min(stroke/(2*radius),span):0);
+        assert(Math.abs(iconAngle-capCenter)<1e-7,'icon is centered on the visible round cap');
       }
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);
       assert(shadows.length>0&&shadows.every(offset=>Math.abs(offset-stroke*.79*.046)<1e-7));
