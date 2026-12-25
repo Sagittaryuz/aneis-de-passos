@@ -71,7 +71,7 @@ export function sleepByWakeDay(samples:SleepSample[],now:Date){
   const save=()=>{
     if(!total)return
     const day=key(new Date(end))
-    byDay.set(day,Math.max(byDay.get(day)??0,total/minute))
+    byDay.set(day,(byDay.get(day)??0)+total/minute)
   }
   for(const span of segments){
     // HealthKit can record a long awakening between two blocks of one night.

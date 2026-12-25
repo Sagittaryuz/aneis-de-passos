@@ -23,6 +23,21 @@ function run(host={}){
  return {load,events}
 }
 (async()=>{
+ const friday=(day,hour,minute=0)=>new Date(2026,11,day,hour,minute)
+ const night={value:3,startDate:friday(24,23,30),endDate:friday(25,6,17)}
+ const nap={value:1,startDate:friday(25,14),endDate:friday(25,18,12)}
+ const sleepHost=run({Health:{isHealthDataAvailable:true,queryCategorySamples:async()=>[
+   night,nap,
+   {value:4,startDate:friday(25,14,30),endDate:friday(25,15)},
+   {value:2,startDate:friday(25,16),endDate:friday(25,16,10)}
+ ]}})
+ const sleepModel=sleepHost.load('activity.ts')
+ const morning=await sleepModel.readToday(friday(25,9))
+ assert.equal(sleepModel.duration(morning.today.values[2]),'6h47')
+ const evening=await sleepModel.readToday(friday(25,20,17))
+ assert.equal(sleepModel.duration(evening.today.values[2]),'10h49')
+ assert.equal(evening.week[4].values[2],null,'overnight session belongs to its wake date')
+
  const now=new Date(2026,10,21,18,42),queries=[]
  const samples={stepCount:['count',7542],activeEnergyBurned:['kcal',310]}
  const at=(d,h,m=0)=>new Date(2026,10,d,h,m)
@@ -35,7 +50,7 @@ function run(host={}){
    segment(5,at(21,5,15),at(21,6,45)),
    segment(1,at(20,23),at(21,6,45)), // overlapping source is not double-counted
    segment(2,at(21,5),at(21,5,15)), // wake gap, not counted even with generic overlap
-   segment(3,at(21,13),at(21,13,30)), // nap does not replace longest session
+   segment(3,at(21,13),at(21,13,30)), // nap adds to the total for the day
    segment(4,at(21,19),at(21,22)), // future
    segment(5,at(21,10),at(21,9)), // invalid range
  ]
@@ -53,7 +68,7 @@ function run(host={}){
  }},HealthUnit:{count:()=> 'count',kilocalorie:()=> 'kcal',minute:()=> 'min'},DateComponents:{fromDate:d=>d}})
  const model=real.load('activity.ts'),v=await model.readToday(now)
  assert.equal(v.week.length,7);assert.equal(v.week[0].date.getDate(),15);assert.equal(v.week[6].date.getDate(),21)
- assert.equal(v.steps,7542);assert.equal(String(v.today.values),'400,7542,450')
+ assert.equal(v.steps,7542);assert.equal(String(v.today.values),'400,7542,480')
  assert.equal(String(v.week[5].values),'150,,420');assert(v.week[1].values.every(x=>x===null))
  assert.equal(queries.length,2)
  assert.deepEqual(queries.map(q=>[q.type,+q.options.startDate,+q.options.endDate,q.options.statisticsOptions]),[['stepCount',+at(21,0),+now,'cumulativeSum'],['stepCount',+at(21,8),+at(21,9),'cumulativeSum']])
@@ -96,16 +111,15 @@ function run(host={}){
    segment(3,at(21,22,30),at(22,0,10)),
    segment(2,at(22,0,10),at(22,2)),
    segment(5,at(22,2),at(22,4)),
-   segment(3,at(22,4),at(22,9,46)),
-   segment(3,at(22,11,30),at(22,12))
+   segment(3,at(22,4),at(22,9,46))
  ]
  const splitHost=run({Health:{isHealthDataAvailable:true,queryCategorySamples:async()=>splitNight}})
  const splitReport=await splitHost.load('activity.ts').readToday(at(22,13))
  assert.equal(splitReport.today.values[2],566,'a recorded long awakening keeps both sleep blocks in the same night')
  assert.equal(model.duration(splitReport.today.values[2]),'9h26')
- const untrackedHost=run({Health:{isHealthDataAvailable:true,queryCategorySamples:async()=>splitNight.filter(record=>record.value!==2)}})
+ const untrackedHost=run({Health:{isHealthDataAvailable:true,queryCategorySamples:async()=>[segment(3,at(21,22),at(21,23,40)),...splitNight.slice(2)]}})
  const untrackedReport=await untrackedHost.load('activity.ts').readToday(at(22,13))
- assert.equal(untrackedReport.today.values[2],466,'a long untracked gap still separates sessions')
+ assert.equal(untrackedReport.today.values[2],466,'a long untracked gap still separates sessions across dates')
  const onlyAwake=model.sleepByWakeDay([{startDate:at(21,4),endDate:at(21,5),state:'awake'}],now)
  assert.equal(onlyAwake.size,0)
  assert.equal(model.duration(479.6),'8h');assert.equal(model.duration(432),'7h12')
@@ -184,25 +198,25 @@ function run(host={}){
  const keys={get:k=>records.get(k),set(k,v,o){records.set(k,v);options.push(o);return true}}
  const seed=run({Keychain:keys}).load('cache.ts')
  const day=await seed.readPersistent(now,100,async()=>v)
- assert.equal(String(day.data.today.values),'400,7542,450')
+ assert.equal(String(day.data.today.values),'400,7542,480')
  assert.equal(day.missing,false)
  assert.equal(options[0].synchronizable,false)
  assert.equal(options[0].accessibility,'first_unlock_this_device')
  const second=run({Keychain:keys}).load('cache.ts')
  const offline=await second.readPersistent(new Date(+now+60000),100,async()=>{throw Error('temporarily unavailable')})
- assert.equal(String(offline.data.today.values),'400,7542,450')
+ assert.equal(String(offline.data.today.values),'400,7542,480')
  assert.equal(offline.missing,true)
  assert.equal(options.length,1)
  const partial={...v,week:v.week.map((d,i)=>i===6?{...d,values:[null,7999,null]}:d)}
  const late=await second.readPersistent(new Date(+now+120000),100,async()=>partial)
- assert.equal(String(late.data.today.values),'400,7999,450')
+ assert.equal(String(late.data.today.values),'400,7999,480')
  assert.equal(late.missing,true)
  const hang=await second.readPersistent(new Date(+now+180000),5,async()=>new Promise(()=>{}))
- assert.equal(String(hang.data.today.values),'400,7999,450')
+ assert.equal(String(hang.data.today.values),'400,7999,480')
  assert.equal(hang.missing,true)
  const zeroReport={...v,week:v.week.map((d,i)=>i===6?{...d,values:[0,0,null]}:d)}
  const reset=await second.readPersistent(new Date(+now+240000),100,async()=>zeroReport)
- assert.equal(String(reset.data.today.values),'0,0,450')
+ assert.equal(String(reset.data.today.values),'0,0,480')
  const noCarry=await second.readPersistent(new Date(2026,10,22,0,1),100,async()=>{throw Error('locked')})
  assert.equal(String(noCarry.data.today.values),',,')
  const expiry=await second.readPersistent(new Date(2026,10,30,12),100,async()=>{throw Error('locked')})
@@ -364,6 +378,7 @@ function run(host={}){
       ["goal",[800,10000,480]],
       ["sleep-813",[46,1157,493]],
       ["sleep-926",[3,63,566]],
+      ["sleep-1049",[49,1227,649]],
       ["just-over",[801,10001,493]],
       ["room",[1400,17500,840]],
       ["mixed",[801,17500,493]],
