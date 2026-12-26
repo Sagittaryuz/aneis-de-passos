@@ -99,11 +99,12 @@ export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:numb
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
   const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
   const separation=half+stroke*.58/r+margin;
-  const iconAngle=extra>0?lapCapAngle(start,sweep*extra,r,stroke):end;
-  // Prefer the filled part of the current lap. A short fill uses the
-  // adjoining track while the icon stays on the cap.
-  const direction=iconAngle-separation-half>=start?-1:1;
-  return {angle:iconAngle+direction*separation,iconAngle,direction,end,fit,cap};
+  const tipAngle=extra>0?lapCapAngle(start,sweep*extra,r,stroke):end;
+  // Shift the whole clockwise label into the fill when there is room.
+  // Otherwise start at the tip and continue along the adjoining track.
+  const groupStart=tipAngle-separation-half;
+  const iconAngle=groupStart>=start-1e-9?Math.max(start,groupStart):tipAngle;
+  return {angle:iconAngle+separation,iconAngle,end,fit,cap};
 }
 // Scripting's Canvas takes a numeric system font. A very short
 // same-color pass adds visual weight without moving the measured glyph.
@@ -120,16 +121,16 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
   const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
   const width=widths.reduce((a,b)=>a+b,0);
-  const {fit,cap,end,angle,iconAngle,direction}=arcLabelPlacement(r,stroke,ratio,width,excess);
+  const {fit,cap,end,angle,iconAngle}=arcLabelPlacement(r,stroke,ratio,width,excess);
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
-    const char=chars[i],advance=widths[i]*fit,a=angle+direction*(offset+advance/2)/r;
+    const char=chars[i],advance=widths[i]*fit,a=angle+(offset+advance/2)/r;
     offset+=advance;
     if(char===" ")continue;
     const half=advance/(2*r),edge=end+cap;
     const onFill=excess>0||(ratio>0&&a+half<=edge);
     const crosses=ratio>0&&a-half<edge&&!onFill;
-    ctx.save();ctx.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));ctx.rotate(a+direction*Math.PI/2);ctx.scale(fit,fit);
+    ctx.save();ctx.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));ctx.rotate(a+Math.PI/2);ctx.scale(fit,fit);
     // One low-opacity pass, less than half a point at typical 2x2 sizes.
     ctx.fillStyle=onFill?"rgba(0,0,0,0.23)":"rgba(0,0,0,0.39)";
     ctx.fillText(char,0,size*.046);
