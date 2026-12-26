@@ -368,13 +368,13 @@ function run(host={}){
         const half=width*a.fit/(2*radius);
         assert(a.angle-half>=start-1e-7&&a.angle+half<=finish+1e-7);
         assert(a.iconAngle>=start-1e-7&&a.iconAngle<=finish+1e-7);
-        const gap=(a.angle-a.iconAngle-half)*radius;
-        assert(Math.abs(gap-.08*.74)<1e-7,'icon precedes value with the same gap');
+        const gap=(Math.abs(a.angle-a.iconAngle)-half)*radius;
+        assert(Math.abs(gap-.08*.74)<1e-7,'icon and value have the same gap on either side');
         const span=(finish-start)*fraction;
         const tip=start+span-(extraLap?Math.min(.08/(2*radius),span):0);
-        const groupStart=tip-2*half-.08*.74/radius;
-        assert(Math.abs(a.iconAngle-(groupStart>=start-1e-9?Math.max(start,groupStart):tip))<1e-7,
-          'the group stays inside the fill when it fits and starts at the tip otherwise');
+        const fitsInside=tip-2*half-.08*.74/radius>=start-1e-9;
+        assert(Math.abs(a.iconAngle-tip)<1e-7,'the icon stays centered on the cap');
+        assert.equal(a.angle<a.iconAngle,fitsInside,'the value stays behind the cap when it fits in the fill');
       }
     }
     assert(g.cy+g.diameter*(.434*Math.SQRT1_2+.04)<h-9);
@@ -456,7 +456,7 @@ function run(host={}){
         const total=data[metric.slot],points=reading[i],iconAngle=iconAngles[i];
         assert(iconAngle>=start-1e-7&&iconAngle<=Math.PI*2.25+1e-7);
         points.forEach(({angle,direction,half},j)=>{
-          assert((angle-iconAngle)*direction>half,'icon precedes each glyph in its reading direction');
+          assert(Math.abs(angle-iconAngle)>half,'glyph clears the icon');
           if(j>0)assert((angle-points[j-1].angle)*direction>0,'glyphs follow the reading direction');
         });
         const radius=g.diameter*(.434-i*.10);
@@ -464,13 +464,14 @@ function run(host={}){
         const fraction=extra?((total%metric.goal)/metric.goal||1):model.progress(total,metric.goal);
         const span=1.5*Math.PI*fraction;
         const capCenter=start+span-(extra?Math.min(stroke/(2*radius),span):0);
+        assert(Math.abs(iconAngle-capCenter)<1e-7,'all icons have the same cap alignment');
         assert(points.every(({direction})=>direction===1),'all glyphs follow the clockwise reading order');
         if(name==="filled"||(name==="screenshot"&&metric.type!=="activeEnergyBurned")){
-          assert(iconAngle<capCenter&&points.every(({angle,half})=>angle-half>=start-1e-6&&angle+half<=capCenter+1e-6),
-            'the icon and value stay within the filled part of the current lap');
+          assert(points.every(({angle,half})=>angle-half>=start-1e-6&&angle+half<iconAngle),
+            'the value stays in the fill and reads before the icon');
         }
         if(name==="tiny"||(name==="screenshot"&&metric.type==="activeEnergyBurned")){
-          assert(Math.abs(iconAngle-capCenter)<1e-7,'a short fill keeps the icon on the cap');
+          assert(points.every(({angle,half})=>angle-half>iconAngle),'a short fill places the value after the icon');
         }
       }
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);

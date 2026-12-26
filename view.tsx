@@ -99,12 +99,12 @@ export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:numb
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
   const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
   const separation=half+stroke*.58/r+margin;
-  const tipAngle=extra>0?lapCapAngle(start,sweep*extra,r,stroke):end;
-  // Shift the whole clockwise label into the fill when there is room.
-  // Otherwise start at the tip and continue along the adjoining track.
-  const groupStart=tipAngle-separation-half;
-  const iconAngle=groupStart>=start-1e-9?Math.max(start,groupStart):tipAngle;
-  return {angle:iconAngle+separation,iconAngle,end,fit,cap};
+  const iconAngle=extra>0?lapCapAngle(start,sweep*extra,r,stroke):end;
+  // Use the filled part when it can hold the label and the icon clearance.
+  // A short fill keeps the same cap alignment and uses the adjoining track.
+  const insideAngle=iconAngle-separation;
+  const angle=insideAngle-half>=start-1e-9?insideAngle:iconAngle+separation;
+  return {angle,iconAngle,end,fit,cap};
 }
 // Scripting's Canvas takes a numeric system font. A very short
 // same-color pass adds visual weight without moving the measured glyph.
