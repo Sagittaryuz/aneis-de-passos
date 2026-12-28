@@ -1,4 +1,4 @@
-# Anéis de Passos 1.5.48
+# Anéis de Passos 1.5.49
 
 O total da noite soma os blocos de sono separados por um despertar registrado no Saúde, mesmo quando ele dura mais de 90 minutos. O tempo acordado fica fora da soma. Um intervalo longo sem registro de despertar ainda separa sessões.
 
@@ -8,7 +8,7 @@ Quando o valor cabe inteiro no preenchimento da volta atual, ele vem antes do í
 
 Importe ou atualize pelo GitHub no Scripting. Abra o script uma vez e permita a leitura do app Saúde. O widget médio ou maior dá mais espaço para o painel. Também funciona no pequeno.
 
-Na tela inicial, o widget mostra os três anéis de hoje e usa o maior diâmetro que cabe entre as margens. Os valores acompanham a curva e as metas aparecem na abertura inferior. Toque em qualquer ponto do widget para abrir o histórico da semana no Scripting, do dia atual até domingo, com os valores de passos, calorias ativas e sono.
+Na tela inicial, os três anéis de hoje ocupam a maior área quadrada que cabe entre as margens laterais, superior e inferior. Os valores acompanham a curva e as metas aparecem na abertura inferior. Toque em qualquer ponto do widget para abrir o histórico da semana no Scripting, do dia atual até domingo, com os valores de passos, calorias ativas e sono.
 
 Os anéis, de fora para dentro, representam Passos (10.000, #F7114E), Calorias ativas (800 kcal, #A4FC00) e Sono (8h, #38E7E4). As metas são referências visuais editáveis em activity.ts.
 

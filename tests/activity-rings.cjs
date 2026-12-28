@@ -308,9 +308,11 @@ function run(host={}){
     const horizontalGap=w/2-g.diameter*.474;
     const topGap=g.cy-g.diameter*.474-top;
     const bottomGap=bottom-g.cy-g.diameter*.396;
+    const artworkSide=g.diameter*.948;
+    const availableSide=Math.min(w-12,bottom-top);
+    assert(Math.abs(artworkSide-availableSide)<1e-7,'the rings use the largest square within the margins');
     assert(horizontalGap>=6-1e-7&&topGap>=-1e-7&&bottomGap>=-1e-7);
     assert(Math.abs(topGap-bottomGap)<1e-7);
-    assert(Math.abs(horizontalGap-6)<1e-7||Math.abs(topGap)<1e-7,'ring reaches the limiting margin');
     // Measure actual bold ink, including the scale applied for long goals.
     for(const mode of ['middle','alphabetic','width'])for(const goals of [[10000,800,480],[1234567,12345,797]]){
       const size={width:w,height:h},app=run({sdk:{Widget:{family:'systemSmall',displaySize:size,present:node=>app.events.push(node)}}});

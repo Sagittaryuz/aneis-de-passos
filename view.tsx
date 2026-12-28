@@ -87,7 +87,9 @@ export function compactLayout(w:number,h:number){
   const verticalScale=Math.max(0,(h-16)/146);
   const top=w<=200?8+5*verticalScale:12.5;
   const bottom=w<=200?8+141*verticalScale:h-12;
-  const diameter=Math.max(0,Math.min((w-2*sideInset)/(2*compactExtent),(bottom-top)/(compactExtent+bottomExtent)));
+  const squareSide=Math.max(0,Math.min(w-2*sideInset,bottom-top));
+  const diameter=squareSide/(2*compactExtent);
+  // Center the visible open arcs and goals within the square.
   const cy=(top+bottom+diameter*(compactExtent-bottomExtent))/2;
   return {diameter,cy};
 }
