@@ -90,8 +90,10 @@ export function compactLayout(w:number,h:number){
   const availableHeight=h-2*45*referenceScale;
   const diameter=Math.max(0,Math.min(availableWidth/(2*compactExtent),availableHeight/(compactExtent+bottomExtent)));
   // Fit the visible open arcs and goals within the reference margins.
-  const cy=(h+diameter*(compactExtent-bottomExtent))/2;
-  return {diameter,cy};
+  const goalCy=(h+diameter*(compactExtent-bottomExtent))/2;
+  // The iPhone comparison showed the arc one reference pixel below Ativos.
+  const cy=goalCy-referenceScale;
+  return {diameter,cy,goalCy};
 }
 // Scale the tested goal offsets from the previous 164-point layout.
 const goalDropPixels={stepCount:16,activeEnergyBurned:13,sleepAnalysis:15} as const;
@@ -186,7 +188,7 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
   return width*fit
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report){
-  const {diameter,cy}=compactLayout(w,h);
+  const {diameter,cy,goalCy}=compactLayout(w,h);
   if(diameter<=0)return;
   const s=diameter/referenceDiameter;
   drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true);
@@ -199,7 +201,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report){
     const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
     const width=steps?2*r*Math.SQRT1_2-stroke-3*s:goalWidth;
     const drop=(goalDropPixels[m.type]+goalBlockDropPixels)*diameter/(3*referenceDiameter);
-    label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
+    label(ctx,goal,w/2,goalCy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
     const excess=extraLap(value,m.goal);
     const iconAngle=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
     const side=stroke*.60;

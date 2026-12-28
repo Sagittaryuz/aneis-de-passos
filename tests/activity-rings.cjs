@@ -303,12 +303,13 @@ function run(host={}){
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
     const g=view.compactLayout(w,h),stroke=g.diameter*.08;
     const referenceScale=Math.min(w,h)/492;
-    const sideInset=27*referenceScale,top=45*referenceScale,bottom=h-45*referenceScale;
+    const sideInset=27*referenceScale,top=44*referenceScale,bottom=h-45*referenceScale;
     const horizontalGap=w/2-g.diameter*.474;
     const topGap=g.cy-g.diameter*.474-top;
-    const bottomGap=bottom-g.cy-g.diameter*.396;
+    const bottomGap=bottom-g.goalCy-g.diameter*.396;
     assert(horizontalGap>=sideInset-1e-7&&topGap>=-1e-7&&bottomGap>=-1e-7);
     assert(Math.abs(topGap-bottomGap)<1e-7);
+    assert(Math.abs(g.goalCy-g.cy-referenceScale)<1e-7,'the ring rises without moving the goal baseline');
     assert(Math.abs(horizontalGap-sideInset)<1e-7||Math.abs(topGap)<1e-7,'ring reaches a reference inset');
     // Measure actual bold ink, including the scale applied for long goals.
     for(const mode of ['middle','alphabetic','width'])for(const goals of [[10000,800,480],[1234567,12345,797]]){
@@ -348,7 +349,7 @@ function run(host={}){
         const opening=g.diameter*((i===0?.434:.234)*Math.SQRT1_2-.04);
         assert(l>w/2-opening&&r<w/2+opening&&b<lastTop,'goals clear caps and adjacent rows');
         assert(Math.abs((l+r)/2-w/2)<(mode==="width"?.6:.1)*g.diameter/131,[w,h,mode,i,(l+r)/2-w/2].join(" "));
-        const bottom=g.cy+g.diameter*(.434-i*.10)*Math.SQRT1_2+stroke/2;
+        const bottom=g.goalCy+g.diameter*(.434-i*.10)*Math.SQRT1_2+stroke/2;
         // 1.5.32, 164 pt at 3x. Project the locally measured shift onto
         // the reported iPhone ink edges, without assuming native text metrics.
         const observed=[724,699,669][i],target=[758,730,702][i];
