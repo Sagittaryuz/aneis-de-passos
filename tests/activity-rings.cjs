@@ -351,7 +351,7 @@ function run(host={}){
         const bottom=g.cy+g.diameter*(.434-i*.10)*Math.SQRT1_2+stroke/2;
         // 1.5.32, 164 pt at 3x. Project the locally measured shift onto
         // the reported iPhone ink edges, without assuming native text metrics.
-        const observed=[724,699,669][i],target=[740,712,684][i];
+        const observed=[724,699,669][i],target=[758,730,702][i];
         const scale=g.diameter/131;
         const projected=observed+3*(b-bottom)/scale;
         assert(Math.abs(projected-target)<(mode==='middle'?.05:2.5),

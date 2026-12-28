@@ -96,6 +96,9 @@ export function compactLayout(w:number,h:number){
 // Scale the tested goal offsets from the previous 164-point layout.
 const goalDropPixels={stepCount:16,activeEnergyBurned:13,sleepAnalysis:15} as const;
 const referenceDiameter=131;
+// iPhone comparison with Ativos: the goal block was 21 px high at 164 pt
+// (3x), equivalent to 18 px at the reference ring diameter.
+const goalBlockDropPixels=18;
 export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number,extra=0){
   const start=Math.PI*.75,sweep=Math.PI*1.5,end=start+ratio*sweep;
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
@@ -195,7 +198,7 @@ export function drawCard(ctx:any,w:number,h:number,data:Report){
     const steps=m.type==="stepCount";
     const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
     const width=steps?2*r*Math.SQRT1_2-stroke-3*s:goalWidth;
-    const drop=goalDropPixels[m.type]*diameter/(3*referenceDiameter);
+    const drop=(goalDropPixels[m.type]+goalBlockDropPixels)*diameter/(3*referenceDiameter);
     label(ctx,goal,w/2,cy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
     const excess=extraLap(value,m.goal);
     const iconAngle=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);

@@ -1,4 +1,4 @@
-# Anéis de Passos 1.5.50
+# Anéis de Passos 1.5.51
 
 O total da noite soma os blocos de sono separados por um despertar registrado no Saúde, mesmo quando ele dura mais de 90 minutos. O tempo acordado fica fora da soma. Um intervalo longo sem registro de despertar ainda separa sessões.
 
