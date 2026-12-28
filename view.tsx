@@ -56,11 +56,14 @@ function drawLapContact(ctx:any,cx:number,cy:number,r:number,stroke:number,start
     ctx.closePath();ctx.fill()
   }
 }
-export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false,arcLabels=false,openBottom=showIcons||arcLabels){
+type RingArc = {start:number,sweep:number}
+const openRing:RingArc={start:Math.PI*.75,sweep:Math.PI*1.5};
+const closedRing:RingArc={start:-Math.PI/2,sweep:Math.PI*2};
+export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:number,showIcons:boolean,dim=false,arcLabels=false,openBottom=showIcons||arcLabels,arcs?:RingArc[]){
   // Both layouts keep the same top extent; the open version trims only below.
-  const first=openBottom?Math.PI*.75:-Math.PI/2,sweep=openBottom?Math.PI*1.5:Math.PI*2;
   ctx.save();ctx.globalAlpha=dim?.44:1
   metrics.forEach((m,i)=>{
+    const {start:first,sweep}=arcs?.[i]??(openBottom?openRing:closedRing);
     const radius=diameter*(outerRadius-i*(arcLabels?.10:.126)),stroke=diameter*(arcLabels?.08:ringHalfStroke*2)
     const ratio=progress(values[m.slot],m.goal)
     ctx.lineWidth=stroke;ctx.lineCap="round";ctx.strokeStyle=m.track
@@ -101,8 +104,16 @@ const referenceDiameter=131;
 // iPhone comparison with Ativos: the goal block was 21 px high at 164 pt
 // (3x), equivalent to 18 px at the reference ring diameter.
 const goalBlockDropPixels=18;
-export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number,extra=0){
-  const start=Math.PI*.75,sweep=Math.PI*1.5,end=start+ratio*sweep;
+const goalCapDropPixels=[22,22,21] as const;
+export function goalRingArc(diameter:number,index:number):RingArc{
+  const radius=diameter*(outerRadius-index*.10);
+  // Scale the cap-to-goal gaps measured on the 492 px iPhone reference.
+  const drop=goalCapDropPixels[index]*diameter/(438/(2*compactExtent));
+  const opening=Math.asin(Math.SQRT1_2+drop/radius);
+  return {start:Math.PI-opening,sweep:Math.PI+2*opening};
+}
+export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number,extra=0,arc=openRing){
+  const {start,sweep}=arc,end=start+ratio*sweep;
   const cap=ratio>0?2*Math.asin(Math.min(1,stroke/(4*r))):0;
   const fit=Math.min(1,r*1.48/width),half=width*fit/(2*r),margin=stroke*.16/r;
   const separation=half+stroke*.58/r+margin;
@@ -122,13 +133,13 @@ function boldInk(ctx:any,t:string,x:number,y:number,size:number){
   ctx.fillText(t,x,y-d);ctx.fillText(t,x,y+d);
   ctx.fillText(t,x,y);
 }
-export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,stroke:number,ratio:number,excess=0){
+export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,stroke:number,ratio:number,excess=0,arc=openRing){
   const chars=Array.from(text.toLocaleUpperCase("pt-BR"));
   const size=stroke*.79;
   ctx.save();ctx.font=size;ctx.textAlign="center";ctx.textBaseline="middle";
   const widths=chars.map(ch=>Math.max(.35*size,ctx.measureText(ch).width));
   const width=widths.reduce((a,b)=>a+b,0);
-  const {fit,cap,end,angle,iconAngle}=arcLabelPlacement(r,stroke,ratio,width,excess);
+  const {fit,cap,end,angle,iconAngle}=arcLabelPlacement(r,stroke,ratio,width,excess,arc);
   let offset=-width*fit/2;
   for(let i=0;i<chars.length;i++){
     const char=chars[i],advance=widths[i]*fit,a=angle+(offset+advance/2)/r;
@@ -191,19 +202,21 @@ export function drawCard(ctx:any,w:number,h:number,data:Report){
   const {diameter,cy,goalCy}=compactLayout(w,h);
   if(diameter<=0)return;
   const s=diameter/referenceDiameter;
-  drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true);
-  // The three pairs of round caps share the same 45-degree diagonal.
+  const arcs=metrics.map((_,i)=>goalRingArc(diameter,i));
+  drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true,true,arcs);
   const goalWidth=2*diameter*((outerRadius-.20)*Math.SQRT1_2-.04)-3*s;
   metrics.forEach((m,i)=>{
     const value=data.today.values[m.slot];
     const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
     const steps=m.type==="stepCount";
     const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
-    const width=steps?2*r*Math.SQRT1_2-stroke-3*s:goalWidth;
+    const arc=arcs[i];
+    const capClearance=2*r*Math.abs(Math.cos(arc.start))-stroke-3*s;
+    const width=Math.min(steps?Infinity:goalWidth,capClearance);
     const drop=(goalDropPixels[m.type]+goalBlockDropPixels)*diameter/(3*referenceDiameter);
     label(ctx,goal,w/2,goalCy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
     const excess=extraLap(value,m.goal);
-    const iconAngle=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess);
+    const iconAngle=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess,arc);
     const side=stroke*.60;
     const x=w/2+r*Math.cos(iconAngle),y=cy+r*Math.sin(iconAngle);
     ctx.drawImage({systemName:m.symbol,tintColor:ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);

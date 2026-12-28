@@ -167,12 +167,11 @@ function run(host={}){
    root.children[1].props.draw(ctx,size);
    assert.deepEqual(stepGoals,Array(5).fill('10.000 PASSOS'));
    assert.deepEqual(icons,['figure.walk','flame.fill','moon.fill']);
-   const start=Math.PI*.75,sweep=Math.PI*1.5;
-   const tracks=arcs.filter(a=>a.a===start&&Math.abs(a.b-start-sweep)<1e-6);
-   assert.equal(tracks.length,3);
    for(const [i,color] of ['#F7114E','#A4FC00','#38E7E4'].entries()){
+     const {start,sweep}=view.goalRingArc(g.diameter,i);
      const r=g.diameter*(.434-i*.10);
-     assert(tracks.some(a=>a.x===width/2&&a.y===g.cy&&Math.abs(a.r-r)<1e-6));
+     assert.equal(arcs.filter(a=>a.x===width/2&&a.y===g.cy&&Math.abs(a.r-r)<1e-6&&
+       a.a===start&&Math.abs(a.b-start-sweep)<1e-6).length,1);
      assert.equal(arcs.filter(a=>a.y===g.cy&&Math.abs(a.r-r)<1e-6&&a.color===color&&a.a===start&&Math.abs(a.b-start-sweep*(i+1)/4)<1e-6).length,1);
    }
  }
@@ -346,8 +345,14 @@ function run(host={}){
       bounds.forEach((passes,i)=>{
         assert.equal(passes.length,5);
         const [l,r,t,b]=[0,1,2,3].map(j=>(j%2?Math.max:Math.min)(...passes.map(p=>p[j])));
-        const opening=g.diameter*((i===0?.434:.234)*Math.SQRT1_2-.04);
+        const arc=view.goalRingArc(g.diameter,i),radius=g.diameter*(.434-i*.10);
+        const opening=radius*Math.abs(Math.cos(arc.start))-stroke/2;
         assert(l>w/2-opening&&r<w/2+opening&&b<lastTop,'goals clear caps and adjacent rows');
+        const capBottom=g.cy+Math.sin(arc.start)*radius+stroke/2;
+        const capDrop=capBottom-(g.cy+radius*Math.SQRT1_2+stroke/2);
+        assert(Math.abs(capDrop-[22,22,21][i]*g.diameter/(438/.948))<1e-7,
+          'both caps reach the goal position measured on iPhone');
+        assert(Math.abs(Math.sin(arc.start)-Math.sin(arc.start+arc.sweep))<1e-7);
         assert(Math.abs((l+r)/2-w/2)<(mode==="width"?.6:.1)*g.diameter/131,[w,h,mode,i,(l+r)/2-w/2].join(" "));
         const bottom=g.goalCy+g.diameter*(.434-i*.10)*Math.SQRT1_2+stroke/2;
         // 1.5.32, 164 pt at 3x. Project the locally measured shift onto
@@ -360,11 +365,11 @@ function run(host={}){
         lastTop=t;
       });
     }
-    for(const radius of [.434,.334,.234])for(const width of [.01,.4,1,2,10]){
-      const start=Math.PI*.75,finish=Math.PI*2.25;
+    for(const [index,radius] of [.434,.334,.234].entries())for(const width of [.01,.4,1,2,10]){
+      const arc=view.goalRingArc(1,index),{start,sweep}=arc,finish=start+sweep;
       for(const extraLap of [false,true])for(let step=0;step<=100;step++){
         const fraction=step/100;
-        const a=view.arcLabelPlacement(radius,.08,extraLap&&fraction>0?1:fraction,width,extraLap?fraction:0);
+        const a=view.arcLabelPlacement(radius,.08,extraLap&&fraction>0?1:fraction,width,extraLap?fraction:0,arc);
         const half=width*a.fit/(2*radius);
         assert(a.angle-half>=start-1e-7&&a.angle+half<=finish+1e-7);
         assert(a.iconAngle>=start-1e-7&&a.iconAngle<=finish+1e-7);
@@ -402,8 +407,8 @@ function run(host={}){
     ]){
       const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),glyphs=[[],[],[]],fills=[],icons=[],shadows=[];
       const reading=[[],[],[]],iconAngles=[];
-      const start=Math.PI*.75;
-      const unwrap=(y,x)=>(Math.atan2(y,x)-start+2*Math.PI+1e-8)%(2*Math.PI)+start-1e-8;
+      const ringArcs=model.metrics.map((_,i)=>view.goalRingArc(g.diameter,i));
+      const unwrap=(y,x,start)=>(Math.atan2(y,x)-start+2*Math.PI+1e-8)%(2*Math.PI)+start-1e-8;
       const paint=new Proxy(ctx,{get(t,k){
         if(k==="drawImage")return (icon,x,y,sw,sh)=>{
           assert(x>=0&&y>=0&&x+sw<=w&&y+sh<=h);
@@ -412,7 +417,7 @@ function run(host={}){
           assert(Math.abs(sw-stroke*.60)<1e-6);
           const dx=x+sw/2-w/2,dy=y+sh/2-g.cy;
           assert(Math.abs(Math.hypot(dx,dy)-r)<1e-6,'icon is on its own ring');
-          iconAngles.push(unwrap(dy,dx));
+          iconAngles.push(unwrap(dy,dx,ringArcs[i].start));
           icons.push(icon.systemName);
           if(process.env.ACTIVITY_PREVIEW&&name==="ativos-margins"){
             const mark={"figure.walk":"•","flame.fill":"◆","moon.fill":"☾"}[icon.systemName];
@@ -436,9 +441,10 @@ function run(host={}){
             const metric=model.metrics[idx],value=data[metric.slot];
             assert.equal(t.textAlign,'center');
             assert.equal(ch.length,1,'one curved glyph per anchor');
-            const angle=unwrap(yy-g.cy,xx-w/2);
+            const {start,sweep}=ringArcs[idx];
+            const angle=unwrap(yy-g.cy,xx-w/2,start);
             const direction=Math.sign(-(yy-g.cy)*m.a+(xx-w/2)*m.b);
-            assert(angle>=start-1e-6&&angle<=Math.PI*2.25+1e-6);
+            assert(angle>=start-1e-6&&angle<=start+sweep+1e-6);
             assert(Math.abs((xx-w/2)*m.a+(yy-g.cy)*m.b)<1e-3,'tangent to ring');
             if(value>metric.goal)assert.equal(t.fillStyle.toUpperCase(),"#101010",'same label contrast over the colored track on every lap');
             reading[idx].push({angle,direction,half:width/(2*r)});
@@ -455,7 +461,8 @@ function run(host={}){
       assert.deepEqual(glyphs.map(z=>z.join("")),Array.from(wanted));
       for(const [i,metric] of model.metrics.entries()){
         const total=data[metric.slot],points=reading[i],iconAngle=iconAngles[i];
-        assert(iconAngle>=start-1e-7&&iconAngle<=Math.PI*2.25+1e-7);
+        const {start,sweep}=ringArcs[i];
+        assert(iconAngle>=start-1e-7&&iconAngle<=start+sweep+1e-7);
         points.forEach(({angle,direction,half},j)=>{
           assert(Math.abs(angle-iconAngle)>half,'glyph clears the icon');
           if(j>0)assert((angle-points[j-1].angle)*direction>0,'glyphs follow the reading direction');
@@ -463,7 +470,7 @@ function run(host={}){
         const radius=g.diameter*(.434-i*.10);
         const extra=total>metric.goal;
         const fraction=extra?((total%metric.goal)/metric.goal||1):model.progress(total,metric.goal);
-        const span=1.5*Math.PI*fraction;
+        const span=sweep*fraction;
         const capCenter=start+span-(extra?Math.min(stroke/(2*radius),span):0);
         assert(Math.abs(iconAngle-capCenter)<1e-7,'all icons have the same cap alignment');
         assert(points.every(({direction})=>direction===1),'all glyphs follow the clockwise reading order');
