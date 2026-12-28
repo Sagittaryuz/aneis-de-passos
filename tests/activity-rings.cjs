@@ -302,17 +302,14 @@ function run(host={}){
  }
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
     const g=view.compactLayout(w,h),stroke=g.diameter*.08;
-    const verticalScale=(h-16)/146;
-    const top=w<=200?8+5*verticalScale:12.5;
-    const bottom=w<=200?8+141*verticalScale:h-12;
+    const referenceScale=Math.min(w,h)/492;
+    const sideInset=27*referenceScale,top=45*referenceScale,bottom=h-45*referenceScale;
     const horizontalGap=w/2-g.diameter*.474;
     const topGap=g.cy-g.diameter*.474-top;
     const bottomGap=bottom-g.cy-g.diameter*.396;
-    const artworkSide=g.diameter*.948;
-    const availableSide=Math.min(w-12,bottom-top);
-    assert(Math.abs(artworkSide-availableSide)<1e-7,'the rings use the largest square within the margins');
-    assert(horizontalGap>=6-1e-7&&topGap>=-1e-7&&bottomGap>=-1e-7);
+    assert(horizontalGap>=sideInset-1e-7&&topGap>=-1e-7&&bottomGap>=-1e-7);
     assert(Math.abs(topGap-bottomGap)<1e-7);
+    assert(Math.abs(horizontalGap-sideInset)<1e-7||Math.abs(topGap)<1e-7,'ring reaches a reference inset');
     // Measure actual bold ink, including the scale applied for long goals.
     for(const mode of ['middle','alphabetic','width'])for(const goals of [[10000,800,480],[1234567,12345,797]]){
       const size={width:w,height:h},app=run({sdk:{Widget:{family:'systemSmall',displaySize:size,present:node=>app.events.push(node)}}});
@@ -392,6 +389,7 @@ function run(host={}){
       ["sleep-813",[46,1157,493]],
       ["sleep-926",[3,63,566]],
       ["screenshot",[49,1227,648]],
+      ["ativos-margins",[279,6966,252]],
       ["sleep-1049",[49,1227,649]],
       ["just-over",[801,10001,493]],
       ["room",[1400,17500,840]],
@@ -415,7 +413,7 @@ function run(host={}){
           assert(Math.abs(Math.hypot(dx,dy)-r)<1e-6,'icon is on its own ring');
           iconAngles.push(unwrap(dy,dx));
           icons.push(icon.systemName);
-          if(process.env.ACTIVITY_PREVIEW&&name==="screenshot"){
+          if(process.env.ACTIVITY_PREVIEW&&name==="ativos-margins"){
             const mark={"figure.walk":"•","flame.fill":"◆","moon.fill":"☾"}[icon.systemName];
             t.save();
             t.fillStyle=icon.tintColor;
@@ -479,7 +477,7 @@ function run(host={}){
       assert.deepEqual(icons,["figure.walk","flame.fill","moon.fill"]);
       assert(shadows.length>0&&shadows.every(offset=>Math.abs(offset-stroke*.79*.046)<1e-7));
       if(name==="empty"||name==="missing")assert(fills.every(f=>f==="#FFFFFF"));
-      if(process.env.ACTIVITY_PREVIEW&&name==="screenshot"){
+      if(process.env.ACTIVITY_PREVIEW&&name==="ativos-margins"){
         fs.writeFileSync(process.env.ACTIVITY_PREVIEW+"-"+w+"x"+h+".png",canvas.toBuffer("image/png"));
       }
     }

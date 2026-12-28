@@ -83,14 +83,14 @@ const outerRadius=.434, ringHalfStroke=.053;
 const compactExtent=outerRadius+.04;
 const bottomExtent=.396; // Outer cap plus room for the steps goal below it.
 export function compactLayout(w:number,h:number){
-  const sideInset=6;
-  const verticalScale=Math.max(0,(h-16)/146);
-  const top=w<=200?8+5*verticalScale:12.5;
-  const bottom=w<=200?8+141*verticalScale:h-12;
-  const squareSide=Math.max(0,Math.min(w-2*sideInset,bottom-top));
-  const diameter=squareSide/(2*compactExtent);
-  // Center the visible open arcs and goals within the square.
-  const cy=(top+bottom+diameter*(compactExtent-bottomExtent))/2;
+  // The 492 px Ativos reference has about 27 px at the sides and 45 px
+  // above and below the visible content. Scale those insets with the short side.
+  const referenceScale=Math.min(w,h)/492;
+  const availableWidth=w-2*27*referenceScale;
+  const availableHeight=h-2*45*referenceScale;
+  const diameter=Math.max(0,Math.min(availableWidth/(2*compactExtent),availableHeight/(compactExtent+bottomExtent)));
+  // Fit the visible open arcs and goals within the reference margins.
+  const cy=(h+diameter*(compactExtent-bottomExtent))/2;
   return {diameter,cy};
 }
 // Scale the tested goal offsets from the previous 164-point layout.
