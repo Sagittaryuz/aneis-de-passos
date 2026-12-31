@@ -1,4 +1,6 @@
-# Anéis de Passos 1.5.53
+# Anéis de Passos 1.5.54
+
+Dois atalhos de sistema (iOS 27+ e Scripting 3.2.2+): Saúde no canto esquerdo em vermelho e Fitness no direito em verde, ambos com preenchimento sólido, arestas curvas e pontas arredondadas. O corpo do widget mantém o histórico semanal. Na tela inicial, mantenha pressionado o widget → Editar Widget → Atalhos; adicione Abrir App Saúde como primeiro item e Abrir App Fitness como segundo item. A lista pertence à configuração do iOS e não pode ser preenchida pelo script. Em versões anteriores do Scripting, o layout e o toque no histórico permanecem como antes.
 
 As pontas inferiores de cada aro acompanham a base da meta correspondente, com a folga do texto ajustada à abertura.
 
@@ -10,7 +12,7 @@ Quando o valor cabe inteiro no preenchimento da volta atual, ele vem antes do í
 
 Importe ou atualize pelo GitHub no Scripting. Abra o script uma vez e permita a leitura do app Saúde. O widget médio ou maior dá mais espaço para o painel. Também funciona no pequeno.
 
-Na tela inicial, os três anéis de hoje ocupam a maior área que cabe entre as margens medidas no widget dos Ativos. Os valores acompanham a curva e as metas aparecem na abertura inferior. Toque em qualquer ponto do widget para abrir o histórico da semana no Scripting, do dia atual até domingo, com os valores de passos, calorias ativas e sono.
+Na tela inicial, os três anéis de hoje ocupam a maior área que cabe entre as margens medidas no widget dos Ativos. Os valores acompanham a curva e as metas aparecem na abertura inferior. Toque no corpo dos anéis para abrir o histórico da semana no Scripting, do dia atual até domingo, com os valores de passos, calorias ativas e sono.
 
 Os anéis, de fora para dentro, representam Passos (10.000, #F7114E), Calorias ativas (800 kcal, #A4FC00) e Sono (8h, #38E7E4). As metas são referências visuais editáveis em activity.ts.
 

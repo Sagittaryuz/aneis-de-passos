@@ -1,4 +1,4 @@
-import {Canvas,ZStack,Link,Rectangle,Image} from "scripting"
+import {Canvas,ZStack,Link,Rectangle,Image,Button} from "scripting"
 import {metrics,metricValue,progress,type Report,type Values} from "./activity"
 
 import {assetsBackground} from "./background"
@@ -222,14 +222,77 @@ export function drawCard(ctx:any,w:number,h:number,data:Report){
     ctx.drawImage({systemName:m.symbol,tintColor:ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
   });
 }
-export function ActivityView({data,width,height,link}:{data:Report;width:number;height:number;link?:string}){
+type CornerPoint={x:number,y:number};
+const cornerDesignSize=160,cornerRingRadius=222.5,cornerInnerRadius=246;
+const cornerMargin=25,cornerIconCenter=58.2,cornerIconSize=25;
+const radians=(degrees:number)=>degrees*Math.PI/180;
+const cornerPolar=(degrees:number):CornerPoint=>({
+  x:250+cornerInnerRadius*Math.cos(radians(degrees)),
+  y:250+cornerInnerRadius*Math.sin(radians(degrees))
+});
+function cornerQuadratic(a:CornerPoint,b:CornerPoint,c:CornerPoint,steps=25):CornerPoint[]{
+  return Array.from({length:steps},(_,i)=>{
+    const t=(i+1)/steps,u=1-t;
+    return {x:u*u*a.x+2*u*t*b.x+t*t*c.x,y:u*u*a.y+2*u*t*b.y+t*t*c.y};
+  });
+}
+// R02 approved mockup: 23.5 design units clear of the outer ring,
+// both acute tips rounded, outer corner smooth. Geometry is mirrored only.
+export function cornerOutline():CornerPoint[]{
+  const x=250-Math.sqrt(cornerInnerRadius**2-(250-cornerMargin)**2);
+  const alpha=Math.atan2(cornerMargin-250,x-250)*180/Math.PI;
+  const beta=Math.atan2(x-250,cornerMargin-250)*180/Math.PI;
+  const a={x:x-24,y:cornerMargin},b=cornerPolar(alpha-6),c=cornerPolar(beta+6),e={x:cornerMargin,y:x-24};
+  const curve=Array.from({length:80},(_,i)=>cornerPolar(alpha-6+(beta+6-(alpha-6))*(i+1)/80));
+  return [{x:86,y:cornerMargin},a,...cornerQuadratic(a,{x,y:cornerMargin},b),...curve,
+    ...cornerQuadratic(c,{x:cornerMargin,y:x},e),{x:cornerMargin,y:86},
+    ...cornerQuadratic({x:cornerMargin,y:86},{x:cornerMargin,y:cornerMargin},{x:86,y:cornerMargin})];
+}
+const cornerPoints=cornerOutline();
+export function cornerLayout(w:number,h:number){
+  const {diameter,cy}=compactLayout(w,h);
+  const scale=diameter*compactExtent/cornerRingRadius;
+  if(!Number.isFinite(scale)||scale<=0)return null;
+  // Anchor to the ring-centered square on every widget family; never expand
+  // the corners across the unused side space of wide widgets.
+  const frame=cornerDesignSize*scale;
+  const x=w/2-250*scale+frame/2,y=cy-250*scale+frame/2;
+  const left={x,y},right={x:w-x,y};
+  if(x-frame/2<-.5||y-frame/2<-.5||right.x+frame/2>w+.5||y+frame/2>h+.5)return null;
+  return {frame,left,right,scale};
+}
+export function drawCornerButton(ctx:any,size:{width:number,height:number},right:boolean){
+  const scale=Math.min(size.width,size.height)/cornerDesignSize;
+  const transform=(p:CornerPoint)=>({x:(right?cornerDesignSize-p.x:p.x)*scale,y:p.y*scale});
+  ctx.save();
+  ctx.fillStyle=metrics[right?1:0].color;
+  ctx.beginPath();
+  cornerPoints.forEach((point,i)=>{
+    const {x,y}=transform(point);
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });
+  ctx.closePath();ctx.fill();
+  const icon=transform({x:cornerIconCenter,y:cornerIconCenter}),side=cornerIconSize*scale;
+  ctx.drawImage({systemName:right?"figure.run":"heart.fill",tintColor:"#101010"},
+    icon.x-side/2,icon.y-side/2,side,side);
+  ctx.restore();
+}
+export function ActivityView({data,width,height,link,shortcutCount}:{data:Report;width:number;height:number;link?:string;shortcutCount?:number}){
   const frame={width,height},background=marketBackground()
+  const corners=typeof shortcutCount==="number"?cornerLayout(width,height):null;
+  const cornerFrame=corners?{width:corners.frame,height:corners.frame}:undefined;
   const description=metrics.map(m=>m.name+": "+(data.today.values[m.slot]===null?"sem leitura":metricValue(m,data.today.values[m.slot]!))).join(", ")
-  return <ZStack frame={frame} clipped widgetBackground={backgroundColor} accessibilityLabel={description}>
+  return <ZStack frame={frame} clipped widgetBackground={backgroundColor} widgetURL={corners?link:undefined} accessibilityLabel={description}>
     {background?<Image image={background} resizable renderingMode="original" frame={frame}/>:null}
     <Canvas frame={frame} opaque={false} draw={(ctx,size)=>drawCard(ctx,size.width,size.height,data)}/>
-    {link?<Link url={link} accessibilityLabel={description+". Abrir histórico da semana"} frame={frame}>
+    {link&&!corners?<Link url={link} accessibilityLabel={description+". Abrir histórico da semana"} frame={frame}>
       <Rectangle fill="black" opacity={.001} frame={frame}/>
     </Link>:null}
+    {corners&&cornerFrame?<Button shortcutIndex={0} buttonStyle="plain" frame={cornerFrame} position={corners.left} accessibilityLabel={(shortcutCount??0)>=1?"Abrir Saúde":"Configurar atalho Saúde"}>
+      <Canvas frame={cornerFrame} opaque={false} draw={(ctx,size)=>drawCornerButton(ctx,size,false)}/>
+    </Button>:null}
+    {corners&&cornerFrame?<Button shortcutIndex={1} buttonStyle="plain" frame={cornerFrame} position={corners.right} accessibilityLabel={(shortcutCount??0)>=2?"Abrir Fitness":"Configurar atalho Fitness"}>
+      <Canvas frame={cornerFrame} opaque={false} draw={(ctx,size)=>drawCornerButton(ctx,size,true)}/>
+    </Button>:null}
   </ZStack>
 }

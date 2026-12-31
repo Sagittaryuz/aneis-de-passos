@@ -4,7 +4,7 @@ const directory=path.join(__dirname,'..')
 const files=Object.fromEntries(['activity.ts','view.tsx','widget.tsx','index.tsx','background.ts','cache.ts'].map(n=>[n,fs.readFileSync(path.join(directory,n),'utf8')]))
 function run(host={}){
  const events=[],modules={}
- const sdk={Canvas:'Canvas',Image:'Image',ZStack:'ZStack',Rectangle:'Rectangle',Text:'Text',Link:'Link',
+ const sdk={Canvas:'Canvas',Image:'Image',ZStack:'ZStack',Rectangle:'Rectangle',Text:'Text',Link:'Link',Button:'Button',
   Widget:{family:'systemSmall',displaySize:{width:160,height:160},present:(node,update)=>events.push({node,update}),reloadAll(){}},
   Script:{name:'Anéis de Passos',createRunSingleURLScheme:n=>'scripting://'+n,exit(){}},...host.sdk}
  const context={Date,Intl,console,setTimeout,clearTimeout,Keychain:host.Keychain,UIImage:{fromBase64String(s){assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(s,'base64')).digest('hex'),'5d0fc7f05533af6534525cf8f86484028614a01587b717fa7d99836b9c00c094');return {type:'background'}}},Health:host.Health,HealthUnit:host.HealthUnit,DateComponents:host.DateComponents,Dialog:host.Dialog??{alert:async()=>{}},
@@ -490,5 +490,56 @@ function run(host={}){
       }
     }
  }
+ // R02: approved concave geometry, exact fill colors, mirrored locations,
+ // independent native shortcut indices and body history without overlapping Link.
+ const cornerView=run().load('view');
+ const cornerPoints=Array.from(cornerView.cornerOutline());
+ const axis=58.2;
+ assert(cornerPoints.length>100);
+ assert(cornerPoints.every(p=>Math.hypot(p.x-250,p.y-250)>244),'rounded tips and concave curve preserve the enlarged radial offset');
+ for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
+   const layout=cornerView.cornerLayout(w,h);assert(layout,'corner layout exists for every supported representative size');
+   const g=cornerView.compactLayout(w,h);
+   assert(Math.abs(layout.left.x+layout.right.x-w)<1e-9);
+   assert.equal(layout.left.y,layout.right.y);
+   assert(layout.left.x-layout.frame/2>=-.5&&layout.right.x+layout.frame/2<=w+.5);
+   assert(layout.left.y-layout.frame/2>=-.5&&layout.left.y+layout.frame/2<h);
+   assert(layout.frame>=44,'minimum target dimension at tested widget sizes');
+   const mock=cornerView.ActivityView({data:v,width:w,height:h,link:'scripting://history',shortcutCount:2});
+   assert.equal(mock.props.widgetURL,'scripting://history');
+   assert.equal(mock.children[2],null,'avoid full-canvas Link over the buttons');
+   for(const [i,color,symbol,label] of [[0,'#F7114E','heart.fill','Abrir Saúde'],[1,'#A4FC00','figure.run','Abrir Fitness']]){
+     const node=mock.children[3+i];
+     assert.equal(node.type,'Button');assert.equal(node.props.shortcutIndex,i);
+     assert.equal(node.props.buttonStyle,'plain');assert.equal(node.props.accessibilityLabel,label);
+     assert.equal(node.props.position.x,i?layout.right.x:layout.left.x);
+     assert.equal(node.props.position.y,layout.left.y);
+     const images=[],points=[],fills=[];
+     const spy={save(){},restore(){},beginPath(){},moveTo(x,y){points.push({x,y})},lineTo(x,y){points.push({x,y})},closePath(){},fill(){fills.push(this.fillStyle)},drawImage(icon,x,y,w,h){images.push({icon,x,y,w,h})}};
+     node.children[0].props.draw(spy,{width:layout.frame,height:layout.frame});
+     assert.deepEqual(fills,[color]);assert.equal(images.length,1);assert.equal(images[0].icon.systemName,symbol);
+     const s=layout.scale,img=images[0],xc=(i?160-axis:axis)*s,yc=axis*s;
+     assert(Math.abs(img.x+img.w/2-xc)<1e-7&&Math.abs(img.y+img.h/2-yc)<1e-7);
+     for(const p of points){
+       const wx=node.props.position.x-layout.frame/2+p.x,wy=node.props.position.y-layout.frame/2+p.y;
+       assert(Math.hypot(wx-w/2,wy-g.cy)>g.diameter*.474+20*s,'button does not overlap the ring and maintains offset');
+     }
+   }
+   const unconfigured=cornerView.ActivityView({data:v,width:w,height:h,link:'scripting://history',shortcutCount:0});
+   assert.equal(unconfigured.children[3].props.shortcutIndex,0);assert.equal(unconfigured.children[4].props.shortcutIndex,1);
+   assert.match(unconfigured.children[3].props.accessibilityLabel,/Configurar/);
+   const legacy=cornerView.ActivityView({data:v,width:w,height:h,link:'scripting://history'});
+   assert.equal(legacy.children[2].type,'Link');
+   assert.equal(legacy.children[3],null);assert.equal(legacy.children[4],null);
+ }
+ const modern=run({sdk:{Widget:{family:'systemSmall',displaySize:{width:164,height:164},shortcutCount:2,present:(node,update)=>modern.events.push({node,update})}}});
+ modern.load('cache.ts').readPersistent=async()=>({data:v,missing:false});
+ modern.load('widget.tsx');await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(modern.events.length,1);
+ const modernNode=modern.events[0].node.type(modern.events[0].node.props);
+ assert.equal(modernNode.children[3].props.shortcutIndex,0);
+ assert.equal(modernNode.children[4].props.shortcutIndex,1);
+ assert.equal(modernNode.props.widgetURL,'scripting://Anéis de Passos');
+ console.log('PASS: R02 corner shape, radial clearance, geometric icon centering, solid ring colors, 6 widget sizes, shortcut indices, legacy and history fallback.');
  console.log('PASS: weekly dates/history, sleep wake date, duplicate stages, awake exclusions, workout clipping and overlap, no step double-count, 3 metrics, real zero, privacy, midnight, history link and close action, and 6 Canvas sizes.')
 })().catch(e=>{console.error(e);process.exitCode=1})
