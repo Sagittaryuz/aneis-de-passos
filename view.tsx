@@ -208,7 +208,8 @@ export function drawCard(ctx:any,w:number,h:number,data:Report){
   });
 }
 type CornerPoint={x:number,y:number};
-const cornerInnerRadius=246,cornerIconCenter=58.2,cornerIconSize=25;
+const cornerInnerRadius=246,cornerIconCenter=59.7,cornerIconSize=25;
+const cornerTipTrim=36,cornerTipAngle=10,cornerOuterRound=98;
 const cornerActions=[
   {name:"Saúde",symbol:"heart.fill",color:metrics[0].color},
   {name:"Fitness",symbol:"figure.run",color:metrics[1].color},
@@ -227,16 +228,16 @@ function cornerQuadratic(a:CornerPoint,b:CornerPoint,c:CornerPoint,steps=25):Cor
   });
 }
 // R02 approved mockup: 23.5 design units clear of the outer ring,
-// both acute tips rounded, outer corner smooth. Geometry is mirrored only.
+// Larger rounded tips and outer corner; the ring clearance and symmetry stay fixed.
 export function cornerOutline():CornerPoint[]{
   const x=250-Math.sqrt(cornerInnerRadius**2-(250-cornerMargin)**2);
   const alpha=Math.atan2(cornerMargin-250,x-250)*180/Math.PI;
   const beta=Math.atan2(x-250,cornerMargin-250)*180/Math.PI;
-  const a={x:x-24,y:cornerMargin},b=cornerPolar(alpha-6),c=cornerPolar(beta+6),e={x:cornerMargin,y:x-24};
-  const curve=Array.from({length:80},(_,i)=>cornerPolar(alpha-6+(beta+6-(alpha-6))*(i+1)/80));
-  return [{x:86,y:cornerMargin},a,...cornerQuadratic(a,{x,y:cornerMargin},b),...curve,
-    ...cornerQuadratic(c,{x:cornerMargin,y:x},e),{x:cornerMargin,y:86},
-    ...cornerQuadratic({x:cornerMargin,y:86},{x:cornerMargin,y:cornerMargin},{x:86,y:cornerMargin})];
+  const a={x:x-cornerTipTrim,y:cornerMargin},b=cornerPolar(alpha-cornerTipAngle),c=cornerPolar(beta+cornerTipAngle),e={x:cornerMargin,y:x-cornerTipTrim};
+  const curve=Array.from({length:80},(_,i)=>cornerPolar(alpha-cornerTipAngle+(beta+cornerTipAngle-(alpha-cornerTipAngle))*(i+1)/80));
+  return [{x:cornerOuterRound,y:cornerMargin},a,...cornerQuadratic(a,{x,y:cornerMargin},b),...curve,
+    ...cornerQuadratic(c,{x:cornerMargin,y:x},e),{x:cornerMargin,y:cornerOuterRound},
+    ...cornerQuadratic({x:cornerMargin,y:cornerOuterRound},{x:cornerMargin,y:cornerMargin},{x:cornerOuterRound,y:cornerMargin})];
 }
 const cornerPoints=cornerOutline();
 export function cornerLayout(w:number,h:number){
