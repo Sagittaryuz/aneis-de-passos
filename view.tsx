@@ -150,54 +150,15 @@ export function drawArcValue(ctx:any,text:string,cx:number,cy:number,r:number,st
   ctx.restore();
   return iconAngle;
 }
-// The iOS bridge accepts a number for system font size. A CSS font
-// shorthand silently fell back to the same font size on the iPhone.
-function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align="left",weight=400,maxWidth=Infinity,centerInk:boolean|"bottom"=false){
-  t=t.toLocaleUpperCase("pt-BR")
-  ctx.save()
-  ctx.font=size
-  ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle"
-  const measured=ctx.measureText(t)
-  const width=Number.isFinite(measured.width)&&measured.width>0?measured.width:size*.60*t.length
-  const height=measured.actualBoundingBoxAscent+measured.actualBoundingBoxDescent
-  const fit=Math.min(1,maxWidth/width,Number.isFinite(height)&&height>size?size/height:1)
-  if(centerInk){
-    const dx=(measured.actualBoundingBoxLeft-measured.actualBoundingBoxRight)/2
-    const dy=(measured.actualBoundingBoxAscent-measured.actualBoundingBoxDescent)/2
-    // Some Canvas hosts report only advance or alphabetic bounds for middle.
-    x+=fit*(Number.isFinite(dx)&&Math.abs(dx)<size*.2?dx:t==="D"?size*.023:0)
-    const middle=Number.isFinite(dy)&&height>0&&Math.abs(dy)<size*.2;
-    if(centerInk==="bottom"){
-      // UIKit can return alphabetic bounds even when SwiftUI draws at the middle anchor.
-      const baseline=(measured.fontBoundingBoxAscent-measured.fontBoundingBoxDescent)/2;
-      const descent=measured.actualBoundingBoxDescent;
-      // Width-only hosts: approximate the lower ink of uppercase goals.
-      const lower=middle?descent:height>0&&Number.isFinite(baseline)?baseline+descent:size*.30;
-      y-=fit*(lower+(weight>=700?size*boldOffset:0));
-    }else y+=fit*(middle?dy:-size*.046)
-  }
-  if(fit<1){
-    ctx.translate(x,y)
-    ctx.scale(fit,fit)
-    if(weight>=700)boldInk(ctx,t,0,0,size);else ctx.fillText(t,0,0)
-  }else if(weight>=700)boldInk(ctx,t,x,y,size);else ctx.fillText(t,x,y)
-  ctx.restore()
-  return width*fit
-}
 export function drawCard(ctx:any,w:number,h:number,data:Report){
   const {diameter,cy}=compactLayout(w,h);
   if(diameter<=0)return;
   const arcs=metrics.map((_,i)=>goalRingArc(diameter,i));
   drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true,false,arcs);
-  const inner=diameter*(outerRadius-.20-.04),rowSpacing=diameter*.056;
   metrics.forEach((m,i)=>{
     const value=data.today.values[m.slot];
     const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
-    const goal=metricValue(m,m.goal)+(m.type==="stepCount"?" PASSOS":"");
-    const arc=arcs[i],goalY=cy+(i-1)*rowSpacing,fontSize=diameter*[.044,.047,.050][i];
-    const safeY=Math.abs(goalY-cy)+fontSize*.65;
-    const width=2*Math.sqrt(Math.max(0,inner*inner-safeY*safeY))-diameter*.018;
-    label(ctx,goal,w/2,goalY,fontSize,m.color,"center",700,width,true);
+    const arc=arcs[i];
     const excess=extraLap(value,m.goal);
     const iconAngle=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess,arc);
     const side=stroke*.60;

@@ -157,15 +157,15 @@ function run(host={}){
    assert.equal(root.children[2].props.url,'scripting://Anéis de Passos');
    assert.deepEqual({...root.children[2].props.frame},size);
    const view=app.load('view'),g=view.compactLayout(width,height);
-   const t=createCanvas(width,height).getContext('2d'),arcs=[],icons=[],stepGoals=[];
+   const t=createCanvas(width,height).getContext('2d'),arcs=[],icons=[],goalLabels=[];
    const ctx=new Proxy(t,{get(target,k){
-     if(k==='fillText')return (text,x,y)=>{if(text.endsWith(' PASSOS'))stepGoals.push(text);t.fillText(text,x,y)};
+     if(k==='fillText')return (text,x,y)=>{if(['10.000 PASSOS','800 KCAL','8H'].includes(text))goalLabels.push(text);t.fillText(text,x,y)};
      if(k==='drawImage')return icon=>icons.push(icon.systemName);
      if(k==='arc')return (x,y,r,a,b)=>{arcs.push({x,y,r,a,b,color:t.strokeStyle.toUpperCase()});t.arc(x,y,r,a,b)};
      return typeof t[k]==='function'?t[k].bind(t):t[k];
    },set(target,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
    root.children[1].props.draw(ctx,size);
-   assert.deepEqual(stepGoals,Array(5).fill('10.000 PASSOS'));
+   assert.deepEqual(goalLabels,[],'widget must not display goal text');
    assert.deepEqual(icons,['figure.walk','flame.fill','moon.fill']);
    for(const [i,color] of ['#F7114E','#A4FC00','#38E7E4'].entries()){
      const {start,sweep}=view.goalRingArc(g.diameter,i);
@@ -309,50 +309,23 @@ function run(host={}){
     assert(horizontalGap>=sideInset-1e-7&&verticalGap>=verticalInset-1e-7);
     assert.equal(g.cy,h/2);assert.equal(g.goalCy,g.cy);
     assert(Math.abs(horizontalGap-sideInset)<1e-7||Math.abs(verticalGap-verticalInset)<1e-7);
-    // Measure actual bold ink, including the scale applied for long goals.
-    for(const mode of ['middle','alphabetic','width'])for(const goals of [[10000,800,480],[1234567,12345,797]]){
-      const size={width:w,height:h},app=run({sdk:{Widget:{family:'systemSmall',displaySize:size,present:node=>app.events.push(node)}}});
-      const activity=app.load('activity');
+    // Check actual Canvas alpha inside the central opening for default and custom targets.
+    // Targets still affect ring progress (tested below) and remain in the Metas page.
+    for(const goals of [[10000,800,480],[1234567,12345,797]]){
+      const app=run(),activity=app.load('activity'),actualView=app.load('view');
       activity.metrics.forEach((m,i)=>m.goal=goals[i]);
-      const ctx=createCanvas(w,h).getContext('2d'),bounds=[[],[],[]];
+      const ctx=createCanvas(w,h).getContext('2d');
       const paint=new Proxy(ctx,{get(t,k){
         if(k==='drawImage')return ()=>{};
-        if(k==='measureText'&&mode!=='middle')return text=>{
-          if(mode==='width')return {width:t.measureText(text).width};
-          t.save();t.textBaseline='alphabetic';const measured=t.measureText(text);t.restore();
-          return measured;
-        };
-        if(k==='fillText')return (text,x,y)=>{
-          const i=activity.metrics.findIndex(m=>activity.metricValue(m,m.goal).toUpperCase()+(m.type==='stepCount'?' PASSOS':'')===text);
-          if(i>=0){
-            const tr=t.getTransform(),ink=t.measureText(text);
-            assert.equal(t.fillStyle.toUpperCase(),activity.metrics[i].color);
-            assert.equal(tr.b,0);assert.equal(tr.c,0);
-            bounds[i].push([tr.e+(x-ink.actualBoundingBoxLeft)*tr.a,tr.e+(x+ink.actualBoundingBoxRight)*tr.a,
-              tr.f+(y-ink.actualBoundingBoxAscent)*tr.d,tr.f+(y+ink.actualBoundingBoxDescent)*tr.d]);
-          }
-          return t.fillText(text,x,y);
-        };
         return typeof t[k]==='function'?t[k].bind(t):t[k];
       },set(t,k,value){t[k]=k==='font'?value+'px Arial':value;return true}});
-      app.load('cache.ts').readPersistent=async()=>({data:v,missing:false});
-      app.load('widget.tsx');await new Promise(resolve=>setImmediate(resolve));
-      const node=app.events[0];
-      node.type(node.props).children[1].props.draw(paint,size);
-
-      let lastBottom=0;
-      bounds.forEach((passes,i)=>{
-        assert.equal(passes.length,5);
-        const [l,r,t,b]=[0,1,2,3].map(j=>(j%2?Math.max:Math.min)(...passes.map(p=>p[j])));
-        const arc=view.goalRingArc(g.diameter,i);
-        assert.equal(arc.start,-Math.PI/2);assert.equal(arc.sweep,2*Math.PI);
-        const inner=g.diameter*.194;
-        for(const [x,y] of [[l,t],[r,t],[l,b],[r,b]])
-          assert(Math.hypot(x-w/2,y-g.cy)<inner,'goal ink stays inside the inner ring');
-        assert(t>lastBottom,'goal rows do not overlap');
-        assert(Math.abs((l+r)/2-w/2)<(mode==="width"?.9:.35)*g.diameter/131);
-        lastBottom=b;
-      });
+      actualView.drawCard(paint,w,h,v);
+      const ink=ctx.getImageData(0,0,w,h).data;
+      const centerRadius=g.diameter*.185;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        if(Math.hypot(x+.5-w/2,y+.5-g.cy)<centerRadius)
+          assert.equal(ink[(y*w+x)*4+3],0,'central opening contains no goal ink');
+      }
     }
     for(const [index,radius] of [.434,.334,.234].entries())for(const width of [.01,.4,1,2,10]){
       const arc=view.goalRingArc(1,index),{start,sweep}=arc,finish=start+sweep;
