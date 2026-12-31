@@ -1,6 +1,6 @@
-# Anéis de Passos 1.5.56
+# Anéis de Passos 1.5.57
 
-Aros completos de 360° com início às 12h, metas no centro e quatro atalhos nos cantos. Mantém as margens calibradas pelo Ativos, a geometria arredondada e as cores aprovadas.
+Aros completos de 360° com início às 12h, metas no centro e quatro atalhos nos cantos. Mantém as margens calibradas pelo Ativos, as pontas dos quatro botões mais arredondadas e as cores aprovadas.
 
 No iOS 27+ com Scripting 3.2.2+, mantenha pressionado o widget → Editar Widget → Atalhos. Configure, nesta ordem: 1) Abrir App Saúde; 2) Abrir App Fitness; 3) seu atalho Sono; 4) seu atalho Metas. Para os atalhos 3 e 4, no app Atalhos crie uma ação Abrir URLs com os endereços de Scripting abaixo, respectivamente (se o nome do script tiver sido alterado, use o seu nome atual codificado):
 - `scripting://run_single/An%C3%A9is%20de%20Passos?page=sleep`
