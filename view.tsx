@@ -86,14 +86,17 @@ const outerRadius=.434, ringHalfStroke=.053;
 const compactExtent=outerRadius+.04;
 const bottomExtent=.396; // Outer cap plus room for the steps goal below it.
 export function compactLayout(w:number,h:number){
-  // The 492 px Ativos reference has about 27 px at the sides and 45 px
-  // above and below the visible content. Scale those insets with the short side.
+  // 1.5.54 on the 492 px iPhone screenshot: Ativos ink spanned y=71..472,
+  // while the rounded shortcut and goal ink spanned y=67..474. Inset the
+  // whole composition by 4 px at the top and 2 px at the bottom, keeping
+  // the corner-to-ring geometry and the three goal offsets proportional.
   const referenceScale=Math.min(w,h)/492;
+  const topInset=49*referenceScale,bottomInset=47*referenceScale;
   const availableWidth=w-2*27*referenceScale;
-  const availableHeight=h-2*45*referenceScale;
+  const availableHeight=h-topInset-bottomInset;
   const diameter=Math.max(0,Math.min(availableWidth/(2*compactExtent),availableHeight/(compactExtent+bottomExtent)));
-  // Fit the visible open arcs and goals within the reference margins.
-  const goalCy=(h+diameter*(compactExtent-bottomExtent))/2;
+  // Center the fitted ring and goals in the calibrated inset rectangle.
+  const goalCy=(topInset+h-bottomInset+diameter*(compactExtent-bottomExtent))/2;
   // The iPhone comparison showed the arc one reference pixel below Ativos.
   const cy=goalCy-referenceScale;
   return {diameter,cy,goalCy};

@@ -1,4 +1,6 @@
-# Anéis de Passos 1.5.54
+# Anéis de Passos 1.5.55
+
+Margens verticais recalibradas pela captura real do iPhone: +4 px no topo e +2 px na base, proporcionais ao tamanho do widget. Geometria, cores e atalhos preservados.
 
 Dois atalhos de sistema (iOS 27+ e Scripting 3.2.2+): Saúde no canto esquerdo em vermelho e Fitness no direito em verde, ambos com preenchimento sólido, arestas curvas e pontas arredondadas. O corpo do widget mantém o histórico semanal. Na tela inicial, mantenha pressionado o widget → Editar Widget → Atalhos; adicione Abrir App Saúde como primeiro item e Abrir App Fitness como segundo item. A lista pertence à configuração do iOS e não pode ser preenchida pelo script. Em versões anteriores do Scripting, o layout e o toque no histórico permanecem como antes.
 

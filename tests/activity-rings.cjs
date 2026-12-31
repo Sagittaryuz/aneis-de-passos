@@ -302,7 +302,7 @@ function run(host={}){
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
     const g=view.compactLayout(w,h),stroke=g.diameter*.08;
     const referenceScale=Math.min(w,h)/492;
-    const sideInset=27*referenceScale,top=44*referenceScale,bottom=h-45*referenceScale;
+    const sideInset=27*referenceScale,top=48*referenceScale,bottom=h-47*referenceScale;
     const horizontalGap=w/2-g.diameter*.474;
     const topGap=g.cy-g.diameter*.474-top;
     const bottomGap=bottom-g.goalCy-g.diameter*.396;
@@ -495,6 +495,20 @@ function run(host={}){
  const cornerView=run().load('view');
  const cornerPoints=Array.from(cornerView.cornerOutline());
  const axis=58.2;
+ // The physical iPhone screenshot reported Ativos y=71..472 and Anéis
+ // y=67..474. Project the calibrated geometric displacement onto that ink.
+ const sizeRef=492,ref=cornerView.compactLayout(sizeRef,sizeRef),cornerRef=cornerView.cornerLayout(sizeRef,sizeRef);
+ const oldDiameter=Math.min((492-54)/.948,(492-90)/.870);
+ const oldGoalCy=(492+oldDiameter*(.474-.396))/2,oldCy=oldGoalCy-1;
+ const oldScale=oldDiameter*.474/222.5;
+ const minY=Math.min(...cornerPoints.map(p=>p.y));
+ const oldTop=oldCy+(minY-250)*oldScale;
+ const newTop=cornerRef.left.y-cornerRef.frame/2+minY*cornerRef.scale;
+ const oldBottom=oldGoalCy+oldDiameter*(.434*Math.SQRT1_2+.04+34/(3*131));
+ const newBottom=ref.goalCy+ref.diameter*(.434*Math.SQRT1_2+.04+34/(3*131));
+ assert(Math.abs(67+newTop-oldTop-71)<.25,'projected top matches Ativos ink');
+ assert(Math.abs(474+newBottom-oldBottom-472)<.35,'projected bottom matches Ativos ink');
+
  assert(cornerPoints.length>100);
  assert(cornerPoints.every(p=>Math.hypot(p.x-250,p.y-250)>244),'rounded tips and concave curve preserve the enlarged radial offset');
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
