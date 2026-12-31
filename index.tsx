@@ -21,6 +21,23 @@ function WeeklyHistory({data,missing}:{data:Report;missing:boolean}){
   </NavigationStack>
 }
 
+// The two lower native shortcuts may open these explicit pages through
+// Scripting run_single URLs with ?page=sleep or ?page=goals.
+function DetailPage({data,page}:{data:Report;page:"sleep"|"goals"}){
+  const dismiss=Navigation.useDismiss();
+  const title=page==="sleep"?"Sono":"Metas de hoje";
+  const sleep=metrics[2];
+  return <NavigationStack>
+    <List navigationTitle={title} toolbar={{cancellationAction:<Button title="Fechar" action={dismiss}/>}}>
+      {page==="sleep"?<Section header={<Text>Histórico da semana</Text>}>
+        {data.week.filter(day=>day.date<=data.today.date).reverse().map(day=><Text key={+day.date}>{dateLabel.format(day.date)}: {day.values[sleep.slot]===null?"sem leitura":metricValue(sleep,day.values[sleep.slot]!)}</Text>)}
+      </Section>:<Section header={<Text>Progresso / objetivo</Text>}>
+        {metrics.map(m=><Text key={m.type}>{m.name}: {data.today.values[m.slot]===null?"sem leitura":metricValue(m,data.today.values[m.slot]!)} / {metricValue(m,m.goal)}</Text>)}
+      </Section>}
+    </List>
+  </NavigationStack>
+}
+
 async function main(){
   try{
     if(typeof Script.requestAccess==="function"){
@@ -32,7 +49,8 @@ async function main(){
     }
     const {data,missing}=await readPersistent(new Date(),10000)
     if(data.steps!==null||data.today.values.some(n=>n!==null))Widget.reloadAll()
-    await Navigation.present({element:<WeeklyHistory data={data} missing={missing}/>})
+    const page=Script.queryParameters?.page;
+    await Navigation.present({element:page==="sleep"||page==="goals"?<DetailPage data={data} page={page}/>:<WeeklyHistory data={data} missing={missing}/>})
   }finally{Script.exit()}
 }
 main()

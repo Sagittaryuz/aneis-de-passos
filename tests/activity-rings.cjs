@@ -171,7 +171,8 @@ function run(host={}){
      const {start,sweep}=view.goalRingArc(g.diameter,i);
      const r=g.diameter*(.434-i*.10);
      assert.equal(arcs.filter(a=>a.x===width/2&&a.y===g.cy&&Math.abs(a.r-r)<1e-6&&
-       a.a===start&&Math.abs(a.b-start-sweep)<1e-6).length,1);
+       a.color===model.metrics[i].track&&a.a===start&&Math.abs(a.b-start-Math.PI)<1e-6).length,1);
+     assert.equal(arcs.filter(a=>a.x===width/2&&a.y===g.cy&&Math.abs(a.r-r)<1e-6&&a.color===model.metrics[i].track&&a.a===start+Math.PI&&Math.abs(a.b-start-sweep)<1e-6).length,1);
      assert.equal(arcs.filter(a=>a.y===g.cy&&Math.abs(a.r-r)<1e-6&&a.color===color&&a.a===start&&Math.abs(a.b-start-sweep*(i+1)/4)<1e-6).length,1);
    }
  }
@@ -302,14 +303,12 @@ function run(host={}){
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
     const g=view.compactLayout(w,h),stroke=g.diameter*.08;
     const referenceScale=Math.min(w,h)/492;
-    const sideInset=27*referenceScale,top=48*referenceScale,bottom=h-47*referenceScale;
-    const horizontalGap=w/2-g.diameter*.474;
-    const topGap=g.cy-g.diameter*.474-top;
-    const bottomGap=bottom-g.goalCy-g.diameter*.396;
-    assert(horizontalGap>=sideInset-1e-7&&topGap>=-1e-7&&bottomGap>=-1e-7);
-    assert(Math.abs(topGap-bottomGap)<1e-7);
-    assert(Math.abs(g.goalCy-g.cy-referenceScale)<1e-7,'the ring rises without moving the goal baseline');
-    assert(Math.abs(horizontalGap-sideInset)<1e-7||Math.abs(topGap)<1e-7,'ring reaches a reference inset');
+    const cornerExtent=.474*225/222.5,sideInset=27*referenceScale,verticalInset=45*referenceScale;
+    const horizontalGap=w/2-g.diameter*cornerExtent;
+    const verticalGap=h/2-g.diameter*cornerExtent;
+    assert(horizontalGap>=sideInset-1e-7&&verticalGap>=verticalInset-1e-7);
+    assert.equal(g.cy,h/2);assert.equal(g.goalCy,g.cy);
+    assert(Math.abs(horizontalGap-sideInset)<1e-7||Math.abs(verticalGap-verticalInset)<1e-7);
     // Measure actual bold ink, including the scale applied for long goals.
     for(const mode of ['middle','alphabetic','width'])for(const goals of [[10000,800,480],[1234567,12345,797]]){
       const size={width:w,height:h},app=run({sdk:{Widget:{family:'systemSmall',displaySize:size,present:node=>app.events.push(node)}}});
@@ -341,28 +340,18 @@ function run(host={}){
       const node=app.events[0];
       node.type(node.props).children[1].props.draw(paint,size);
 
-      let lastTop=h-5;
+      let lastBottom=0;
       bounds.forEach((passes,i)=>{
         assert.equal(passes.length,5);
         const [l,r,t,b]=[0,1,2,3].map(j=>(j%2?Math.max:Math.min)(...passes.map(p=>p[j])));
-        const arc=view.goalRingArc(g.diameter,i),radius=g.diameter*(.434-i*.10);
-        const opening=radius*Math.abs(Math.cos(arc.start))-stroke/2;
-        assert(l>w/2-opening&&r<w/2+opening&&b<lastTop,'goals clear caps and adjacent rows');
-        const capBottom=g.cy+Math.sin(arc.start)*radius+stroke/2;
-        const capDrop=capBottom-(g.cy+radius*Math.SQRT1_2+stroke/2);
-        assert(Math.abs(capDrop-[22,22,21][i]*g.diameter/(438/.948))<1e-7,
-          'both caps reach the goal position measured on iPhone');
-        assert(Math.abs(Math.sin(arc.start)-Math.sin(arc.start+arc.sweep))<1e-7);
-        assert(Math.abs((l+r)/2-w/2)<(mode==="width"?.6:.1)*g.diameter/131,[w,h,mode,i,(l+r)/2-w/2].join(" "));
-        const bottom=g.goalCy+g.diameter*(.434-i*.10)*Math.SQRT1_2+stroke/2;
-        // 1.5.32, 164 pt at 3x. Project the locally measured shift onto
-        // the reported iPhone ink edges, without assuming native text metrics.
-        const observed=[724,699,669][i],target=[758,730,702][i];
-        const scale=g.diameter/131;
-        const projected=observed+3*(b-bottom)/scale;
-        assert(Math.abs(projected-target)<(mode==='middle'?.05:2.5),
-          [mode,w,goals[i],projected,target].join(' '));
-        lastTop=t;
+        const arc=view.goalRingArc(g.diameter,i);
+        assert.equal(arc.start,-Math.PI/2);assert.equal(arc.sweep,2*Math.PI);
+        const inner=g.diameter*.194;
+        for(const [x,y] of [[l,t],[r,t],[l,b],[r,b]])
+          assert(Math.hypot(x-w/2,y-g.cy)<inner,'goal ink stays inside the inner ring');
+        assert(t>lastBottom,'goal rows do not overlap');
+        assert(Math.abs((l+r)/2-w/2)<(mode==="width"?.9:.35)*g.diameter/131);
+        lastBottom=b;
       });
     }
     for(const [index,radius] of [.434,.334,.234].entries())for(const width of [.01,.4,1,2,10]){
@@ -417,7 +406,8 @@ function run(host={}){
           assert(Math.abs(sw-stroke*.60)<1e-6);
           const dx=x+sw/2-w/2,dy=y+sh/2-g.cy;
           assert(Math.abs(Math.hypot(dx,dy)-r)<1e-6,'icon is on its own ring');
-          iconAngles.push(unwrap(dy,dx,ringArcs[i].start));
+          const angle=unwrap(dy,dx,ringArcs[i].start);
+          iconAngles.push(data[m.slot]===m.goal?angle+2*Math.PI:angle);
           icons.push(icon.systemName);
           if(process.env.ACTIVITY_PREVIEW&&name==="ativos-margins"){
             const mark={"figure.walk":"•","flame.fill":"◆","moon.fill":"☾"}[icon.systemName];
@@ -472,7 +462,7 @@ function run(host={}){
         const fraction=extra?((total%metric.goal)/metric.goal||1):model.progress(total,metric.goal);
         const span=sweep*fraction;
         const capCenter=start+span-(extra?Math.min(stroke/(2*radius),span):0);
-        assert(Math.abs(iconAngle-capCenter)<1e-7,'all icons have the same cap alignment');
+        assert(Math.abs(iconAngle-capCenter)<1e-7||Math.abs(Math.abs(iconAngle-capCenter)-2*Math.PI)<1e-7,'all icons have the same cap alignment');
         assert(points.every(({direction})=>direction===1),'all glyphs follow the clockwise reading order');
         if(name==="filled"||(name==="screenshot"&&metric.type!=="activeEnergyBurned")){
           assert(points.every(({angle,half})=>angle-half>=start-1e-6&&angle+half<iconAngle),
@@ -495,20 +485,12 @@ function run(host={}){
  const cornerView=run().load('view');
  const cornerPoints=Array.from(cornerView.cornerOutline());
  const axis=58.2;
- // The physical iPhone screenshot reported Ativos y=71..472 and Anéis
- // y=67..474. Project the calibrated geometric displacement onto that ink.
- const sizeRef=492,ref=cornerView.compactLayout(sizeRef,sizeRef),cornerRef=cornerView.cornerLayout(sizeRef,sizeRef);
- const oldDiameter=Math.min((492-54)/.948,(492-90)/.870);
- const oldGoalCy=(492+oldDiameter*(.474-.396))/2,oldCy=oldGoalCy-1;
- const oldScale=oldDiameter*.474/222.5;
+ // Measured reference has 45 px insets on the 492 px screenshot.
+ const ref=cornerView.cornerLayout(492,492);
  const minY=Math.min(...cornerPoints.map(p=>p.y));
- const oldTop=oldCy+(minY-250)*oldScale;
- const newTop=cornerRef.left.y-cornerRef.frame/2+minY*cornerRef.scale;
- const oldBottom=oldGoalCy+oldDiameter*(.434*Math.SQRT1_2+.04+34/(3*131));
- const newBottom=ref.goalCy+ref.diameter*(.434*Math.SQRT1_2+.04+34/(3*131));
- assert(Math.abs(67+newTop-oldTop-71)<.25,'projected top matches Ativos ink');
- assert(Math.abs(474+newBottom-oldBottom-472)<.35,'projected bottom matches Ativos ink');
-
+ const top=ref.left.y-ref.frame/2+minY*ref.scale;
+ const bottom=ref.bottomLeft.y+ref.frame/2-minY*ref.scale;
+ assert(Math.abs(top-45)<.01&&Math.abs(492-bottom-45)<.01);
  assert(cornerPoints.length>100);
  assert(cornerPoints.every(p=>Math.hypot(p.x-250,p.y-250)>244),'rounded tips and concave curve preserve the enlarged radial offset');
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
@@ -519,20 +501,20 @@ function run(host={}){
    assert(layout.left.x-layout.frame/2>=-.5&&layout.right.x+layout.frame/2<=w+.5);
    assert(layout.left.y-layout.frame/2>=-.5&&layout.left.y+layout.frame/2<h);
    assert(layout.frame>=44,'minimum target dimension at tested widget sizes');
-   const mock=cornerView.ActivityView({data:v,width:w,height:h,link:'scripting://history',shortcutCount:2});
+   const mock=cornerView.ActivityView({data:v,width:w,height:h,link:'scripting://history',shortcutCount:4});
    assert.equal(mock.props.widgetURL,'scripting://history');
    assert.equal(mock.children[2],null,'avoid full-canvas Link over the buttons');
-   for(const [i,color,symbol,label] of [[0,'#F7114E','heart.fill','Abrir Saúde'],[1,'#A4FC00','figure.run','Abrir Fitness']]){
+   for(const [i,color,symbol,label] of [[0,'#F7114E','heart.fill','Abrir Saúde'],[1,'#A4FC00','figure.run','Abrir Fitness'],[2,'#38E7E4','moon.fill','Abrir Sono'],[3,'#D3D5DA','target','Abrir Metas']]){
      const node=mock.children[3+i];
      assert.equal(node.type,'Button');assert.equal(node.props.shortcutIndex,i);
      assert.equal(node.props.buttonStyle,'plain');assert.equal(node.props.accessibilityLabel,label);
-     assert.equal(node.props.position.x,i?layout.right.x:layout.left.x);
-     assert.equal(node.props.position.y,layout.left.y);
+     assert.equal(node.props.position.x,layout.positions[i].x);
+     assert.equal(node.props.position.y,layout.positions[i].y);
      const images=[],points=[],fills=[];
      const spy={save(){},restore(){},beginPath(){},moveTo(x,y){points.push({x,y})},lineTo(x,y){points.push({x,y})},closePath(){},fill(){fills.push(this.fillStyle)},drawImage(icon,x,y,w,h){images.push({icon,x,y,w,h})}};
      node.children[0].props.draw(spy,{width:layout.frame,height:layout.frame});
      assert.deepEqual(fills,[color]);assert.equal(images.length,1);assert.equal(images[0].icon.systemName,symbol);
-     const s=layout.scale,img=images[0],xc=(i?160-axis:axis)*s,yc=axis*s;
+     const s=layout.scale,img=images[0],xc=(i%2?160-axis:axis)*s,yc=(i>=2?160-axis:axis)*s;
      assert(Math.abs(img.x+img.w/2-xc)<1e-7&&Math.abs(img.y+img.h/2-yc)<1e-7);
      for(const p of points){
        const wx=node.props.position.x-layout.frame/2+p.x,wy=node.props.position.y-layout.frame/2+p.y;
@@ -540,20 +522,30 @@ function run(host={}){
      }
    }
    const unconfigured=cornerView.ActivityView({data:v,width:w,height:h,link:'scripting://history',shortcutCount:0});
-   assert.equal(unconfigured.children[3].props.shortcutIndex,0);assert.equal(unconfigured.children[4].props.shortcutIndex,1);
+   for(let i=0;i<4;i++)assert.equal(unconfigured.children[3+i].props.shortcutIndex,i);
    assert.match(unconfigured.children[3].props.accessibilityLabel,/Configurar/);
    const legacy=cornerView.ActivityView({data:v,width:w,height:h,link:'scripting://history'});
    assert.equal(legacy.children[2].type,'Link');
-   assert.equal(legacy.children[3],null);assert.equal(legacy.children[4],null);
+   for(let i=0;i<4;i++)assert.equal(legacy.children[3+i],null);
+ }
+ for(const [page,title] of [['sleep','Sono'],['goals','Metas de hoje']]){
+   let detail;
+   const app=run({sdk:{Script:{queryParameters:{page},exit(){}},
+     Navigation:{present:async({element})=>{detail=element},useDismiss:()=>()=>{}},
+     NavigationStack:'NavigationStack',List:'List',Section:'Section',Button:'Button'}});
+   app.load('cache.ts').readPersistent=async()=>({data:v,missing:false});
+   app.load('index.tsx');await new Promise(resolve=>setImmediate(resolve));
+   const list=detail.type(detail.props).children[0];
+   assert.equal(list.props.navigationTitle,title);
+   assert.equal(list.children[0].children[0].length,page==='sleep'?7:3);
  }
  const modern=run({sdk:{Widget:{family:'systemSmall',displaySize:{width:164,height:164},shortcutCount:2,present:(node,update)=>modern.events.push({node,update})}}});
  modern.load('cache.ts').readPersistent=async()=>({data:v,missing:false});
  modern.load('widget.tsx');await new Promise(resolve=>setImmediate(resolve));
  assert.equal(modern.events.length,1);
  const modernNode=modern.events[0].node.type(modern.events[0].node.props);
- assert.equal(modernNode.children[3].props.shortcutIndex,0);
- assert.equal(modernNode.children[4].props.shortcutIndex,1);
+ for(let i=0;i<4;i++)assert.equal(modernNode.children[3+i].props.shortcutIndex,i);
  assert.equal(modernNode.props.widgetURL,'scripting://Anéis de Passos');
- console.log('PASS: R02 corner shape, radial clearance, geometric icon centering, solid ring colors, 6 widget sizes, shortcut indices, legacy and history fallback.');
+ console.log('PASS: 360-degree rings, four-button corner shape, radial clearance, geometric icon centering, solid ring colors, 6 widget sizes, shortcut indices, legacy and history fallback.');
  console.log('PASS: weekly dates/history, sleep wake date, duplicate stages, awake exclusions, workout clipping and overlap, no step double-count, 3 metrics, real zero, privacy, midnight, history link and close action, and 6 Canvas sizes.')
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,10 +1,12 @@
-# Anéis de Passos 1.5.55
+# Anéis de Passos 1.5.56
 
-Margens verticais recalibradas pela captura real do iPhone: +4 px no topo e +2 px na base, proporcionais ao tamanho do widget. Geometria, cores e atalhos preservados.
+Aros completos de 360° com início às 12h, metas no centro e quatro atalhos nos cantos. Mantém as margens calibradas pelo Ativos, a geometria arredondada e as cores aprovadas.
 
-Dois atalhos de sistema (iOS 27+ e Scripting 3.2.2+): Saúde no canto esquerdo em vermelho e Fitness no direito em verde, ambos com preenchimento sólido, arestas curvas e pontas arredondadas. O corpo do widget mantém o histórico semanal. Na tela inicial, mantenha pressionado o widget → Editar Widget → Atalhos; adicione Abrir App Saúde como primeiro item e Abrir App Fitness como segundo item. A lista pertence à configuração do iOS e não pode ser preenchida pelo script. Em versões anteriores do Scripting, o layout e o toque no histórico permanecem como antes.
+No iOS 27+ com Scripting 3.2.2+, mantenha pressionado o widget → Editar Widget → Atalhos. Configure, nesta ordem: 1) Abrir App Saúde; 2) Abrir App Fitness; 3) seu atalho Sono; 4) seu atalho Metas. Para os atalhos 3 e 4, no app Atalhos crie uma ação Abrir URLs com os endereços de Scripting abaixo, respectivamente (se o nome do script tiver sido alterado, use o seu nome atual codificado):
+- `scripting://run_single/An%C3%A9is%20de%20Passos?page=sleep`
+- `scripting://run_single/An%C3%A9is%20de%20Passos?page=goals`
 
-As pontas inferiores de cada aro acompanham a base da meta correspondente, com a folga do texto ajustada à abertura.
+As páginas mostram o histórico semanal de sono e as metas/progresso de hoje. A lista de ações pertence à configuração do iOS e não pode ser preenchida pelo script. O centro e o restante do widget abrem o histórico semanal; em hosts antigos, mantém-se o toque de histórico sem os atalhos nativos.
 
 O total da noite soma os blocos de sono separados por um despertar registrado no Saúde, mesmo quando ele dura mais de 90 minutos. O tempo acordado fica fora da soma. Um intervalo longo sem registro de despertar ainda separa sessões.
 
@@ -14,7 +16,7 @@ Quando o valor cabe inteiro no preenchimento da volta atual, ele vem antes do í
 
 Importe ou atualize pelo GitHub no Scripting. Abra o script uma vez e permita a leitura do app Saúde. O widget médio ou maior dá mais espaço para o painel. Também funciona no pequeno.
 
-Na tela inicial, os três anéis de hoje ocupam a maior área que cabe entre as margens medidas no widget dos Ativos. Os valores acompanham a curva e as metas aparecem na abertura inferior. Toque no corpo dos anéis para abrir o histórico da semana no Scripting, do dia atual até domingo, com os valores de passos, calorias ativas e sono.
+Na tela inicial, os três anéis de hoje ocupam a maior área que cabe entre as margens medidas no widget dos Ativos. Os valores acompanham a curva e as metas aparecem no espaço central. Toque no corpo dos anéis para abrir o histórico da semana no Scripting, do dia atual até domingo, com os valores de passos, calorias ativas e sono.
 
 Os anéis, de fora para dentro, representam Passos (10.000, #F7114E), Calorias ativas (800 kcal, #A4FC00) e Sono (8h, #38E7E4). As metas são referências visuais editáveis em activity.ts.
 

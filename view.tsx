@@ -84,36 +84,19 @@ export function drawRings(ctx:any,values:Values,cx:number,cy:number,diameter:num
 }
 const outerRadius=.434, ringHalfStroke=.053;
 const compactExtent=outerRadius+.04;
-const bottomExtent=.396; // Outer cap plus room for the steps goal below it.
+// Fit all four painted corner shapes and the full ring into the same
+// vertical content bounds calibrated against the 492 px Ativos screenshot.
+const cornerRingRadius=222.5,cornerMargin=25,cornerDesignSize=160;
+const cornerExtent=compactExtent*(250-cornerMargin)/cornerRingRadius;
 export function compactLayout(w:number,h:number){
-  // 1.5.54 on the 492 px iPhone screenshot: Ativos ink spanned y=71..472,
-  // while the rounded shortcut and goal ink spanned y=67..474. Inset the
-  // whole composition by 4 px at the top and 2 px at the bottom, keeping
-  // the corner-to-ring geometry and the three goal offsets proportional.
-  const referenceScale=Math.min(w,h)/492;
-  const topInset=49*referenceScale,bottomInset=47*referenceScale;
+  const referenceScale=Math.min(w,h)/492,verticalInset=45*referenceScale;
   const availableWidth=w-2*27*referenceScale;
-  const availableHeight=h-topInset-bottomInset;
-  const diameter=Math.max(0,Math.min(availableWidth/(2*compactExtent),availableHeight/(compactExtent+bottomExtent)));
-  // Center the fitted ring and goals in the calibrated inset rectangle.
-  const goalCy=(topInset+h-bottomInset+diameter*(compactExtent-bottomExtent))/2;
-  // The iPhone comparison showed the arc one reference pixel below Ativos.
-  const cy=goalCy-referenceScale;
-  return {diameter,cy,goalCy};
+  const availableHeight=h-2*verticalInset;
+  const diameter=Math.max(0,Math.min(availableWidth/(2*cornerExtent),availableHeight/(2*cornerExtent)));
+  return {diameter,cy:h/2,goalCy:h/2};
 }
-// Scale the tested goal offsets from the previous 164-point layout.
-const goalDropPixels={stepCount:16,activeEnergyBurned:13,sleepAnalysis:15} as const;
-const referenceDiameter=131;
-// iPhone comparison with Ativos: the goal block was 21 px high at 164 pt
-// (3x), equivalent to 18 px at the reference ring diameter.
-const goalBlockDropPixels=18;
-const goalCapDropPixels=[22,22,21] as const;
-export function goalRingArc(diameter:number,index:number):RingArc{
-  const radius=diameter*(outerRadius-index*.10);
-  // Scale the cap-to-goal gaps measured on the 492 px iPhone reference.
-  const drop=goalCapDropPixels[index]*diameter/(438/(2*compactExtent));
-  const opening=Math.asin(Math.SQRT1_2+drop/radius);
-  return {start:Math.PI-opening,sweep:Math.PI+2*opening};
+export function goalRingArc(_diameter:number,_index:number):RingArc{
+  return {...closedRing};
 }
 export function arcLabelPlacement(r:number,stroke:number,ratio:number,width:number,extra=0,arc=openRing){
   const {start,sweep}=arc,end=start+ratio*sweep;
@@ -202,32 +185,36 @@ function label(ctx:any,t:string,x:number,y:number,size:number,color:string,align
   return width*fit
 }
 export function drawCard(ctx:any,w:number,h:number,data:Report){
-  const {diameter,cy,goalCy}=compactLayout(w,h);
+  const {diameter,cy}=compactLayout(w,h);
   if(diameter<=0)return;
-  const s=diameter/referenceDiameter;
   const arcs=metrics.map((_,i)=>goalRingArc(diameter,i));
-  drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true,true,arcs);
-  const goalWidth=2*diameter*((outerRadius-.20)*Math.SQRT1_2-.04)-3*s;
+  drawRings(ctx,data.today.values,w/2,cy,diameter,false,false,true,false,arcs);
+  const inner=diameter*(outerRadius-.20-.04),rowSpacing=diameter*.056;
   metrics.forEach((m,i)=>{
     const value=data.today.values[m.slot];
     const ratio=progress(value,m.goal),r=diameter*(outerRadius-i*.10),stroke=diameter*.08;
-    const steps=m.type==="stepCount";
-    const goal=metricValue(m,m.goal)+(steps?" PASSOS":"");
-    const arc=arcs[i];
-    const capClearance=2*r*Math.abs(Math.cos(arc.start))-stroke-3*s;
-    const width=Math.min(steps?Infinity:goalWidth,capClearance);
-    const drop=(goalDropPixels[m.type]+goalBlockDropPixels)*diameter/(3*referenceDiameter);
-    label(ctx,goal,w/2,goalCy+r*Math.SQRT1_2+stroke/2+drop,diameter*.055,m.color,"center",700,width,"bottom");
+    const goal=metricValue(m,m.goal)+(m.type==="stepCount"?" PASSOS":"");
+    const arc=arcs[i],goalY=cy+(i-1)*rowSpacing,fontSize=diameter*[.044,.047,.050][i];
+    const safeY=Math.abs(goalY-cy)+fontSize*.65;
+    const width=2*Math.sqrt(Math.max(0,inner*inner-safeY*safeY))-diameter*.018;
+    label(ctx,goal,w/2,goalY,fontSize,m.color,"center",700,width,true);
     const excess=extraLap(value,m.goal);
     const iconAngle=drawArcValue(ctx,value===null?"–":metricValue(m,value),w/2,cy,r,stroke,ratio,excess,arc);
     const side=stroke*.60;
     const x=w/2+r*Math.cos(iconAngle),y=cy+r*Math.sin(iconAngle);
-    ctx.drawImage({systemName:m.symbol,tintColor:ratio>0?"#101010":m.color},x-side/2,y-side/2,side,side);
+    // A genuine zero has a colored starting dot; missing data stays distinct.
+    if(value===0){ctx.fillStyle=m.color;ctx.beginPath();ctx.arc(x,y,stroke/2,0,2*Math.PI);ctx.fill()}
+    ctx.drawImage({systemName:m.symbol,tintColor:value===null?m.color:"#101010"},x-side/2,y-side/2,side,side);
   });
 }
 type CornerPoint={x:number,y:number};
-const cornerDesignSize=160,cornerRingRadius=222.5,cornerInnerRadius=246;
-const cornerMargin=25,cornerIconCenter=58.2,cornerIconSize=25;
+const cornerInnerRadius=246,cornerIconCenter=58.2,cornerIconSize=25;
+const cornerActions=[
+  {name:"Saúde",symbol:"heart.fill",color:metrics[0].color},
+  {name:"Fitness",symbol:"figure.run",color:metrics[1].color},
+  {name:"Sono",symbol:"moon.fill",color:metrics[2].color},
+  {name:"Metas",symbol:"target",color:"#D3D5DA"},
+] as const;
 const radians=(degrees:number)=>degrees*Math.PI/180;
 const cornerPolar=(degrees:number):CornerPoint=>({
   x:250+cornerInnerRadius*Math.cos(radians(degrees)),
@@ -260,15 +247,16 @@ export function cornerLayout(w:number,h:number){
   // the corners across the unused side space of wide widgets.
   const frame=cornerDesignSize*scale;
   const x=w/2-250*scale+frame/2,y=cy-250*scale+frame/2;
-  const left={x,y},right={x:w-x,y};
-  if(x-frame/2<-.5||y-frame/2<-.5||right.x+frame/2>w+.5||y+frame/2>h+.5)return null;
-  return {frame,left,right,scale};
+  const left={x,y},right={x:w-x,y},bottomLeft={x,y:h-y},bottomRight={x:w-x,y:h-y};
+  if(x-frame/2<-.5||y-frame/2<-.5||right.x+frame/2>w+.5||bottomLeft.y+frame/2>h+.5)return null;
+  return {frame,left,right,bottomLeft,bottomRight,scale,positions:[left,right,bottomLeft,bottomRight]};
 }
-export function drawCornerButton(ctx:any,size:{width:number,height:number},right:boolean){
+export function drawCornerButton(ctx:any,size:{width:number,height:number},index:number){
   const scale=Math.min(size.width,size.height)/cornerDesignSize;
-  const transform=(p:CornerPoint)=>({x:(right?cornerDesignSize-p.x:p.x)*scale,y:p.y*scale});
+  const right=index%2===1,bottom=index>=2,config=cornerActions[index];
+  const transform=(p:CornerPoint)=>({x:(right?cornerDesignSize-p.x:p.x)*scale,y:(bottom?cornerDesignSize-p.y:p.y)*scale});
   ctx.save();
-  ctx.fillStyle=metrics[right?1:0].color;
+  ctx.fillStyle=config.color;
   ctx.beginPath();
   cornerPoints.forEach((point,i)=>{
     const {x,y}=transform(point);
@@ -276,7 +264,7 @@ export function drawCornerButton(ctx:any,size:{width:number,height:number},right
   });
   ctx.closePath();ctx.fill();
   const icon=transform({x:cornerIconCenter,y:cornerIconCenter}),side=cornerIconSize*scale;
-  ctx.drawImage({systemName:right?"figure.run":"heart.fill",tintColor:"#101010"},
+  ctx.drawImage({systemName:config.symbol,tintColor:"#101010"},
     icon.x-side/2,icon.y-side/2,side,side);
   ctx.restore();
 }
@@ -292,10 +280,16 @@ export function ActivityView({data,width,height,link,shortcutCount}:{data:Report
       <Rectangle fill="black" opacity={.001} frame={frame}/>
     </Link>:null}
     {corners&&cornerFrame?<Button shortcutIndex={0} buttonStyle="plain" frame={cornerFrame} position={corners.left} accessibilityLabel={(shortcutCount??0)>=1?"Abrir Saúde":"Configurar atalho Saúde"}>
-      <Canvas frame={cornerFrame} opaque={false} draw={(ctx,size)=>drawCornerButton(ctx,size,false)}/>
+      <Canvas frame={cornerFrame} opaque={false} draw={(ctx,size)=>drawCornerButton(ctx,size,0)}/>
     </Button>:null}
     {corners&&cornerFrame?<Button shortcutIndex={1} buttonStyle="plain" frame={cornerFrame} position={corners.right} accessibilityLabel={(shortcutCount??0)>=2?"Abrir Fitness":"Configurar atalho Fitness"}>
-      <Canvas frame={cornerFrame} opaque={false} draw={(ctx,size)=>drawCornerButton(ctx,size,true)}/>
+      <Canvas frame={cornerFrame} opaque={false} draw={(ctx,size)=>drawCornerButton(ctx,size,1)}/>
+    </Button>:null}
+    {corners&&cornerFrame?<Button shortcutIndex={2} buttonStyle="plain" frame={cornerFrame} position={corners.bottomLeft} accessibilityLabel={(shortcutCount??0)>=3?"Abrir Sono":"Configurar atalho Sono"}>
+      <Canvas frame={cornerFrame} opaque={false} draw={(ctx,size)=>drawCornerButton(ctx,size,2)}/>
+    </Button>:null}
+    {corners&&cornerFrame?<Button shortcutIndex={3} buttonStyle="plain" frame={cornerFrame} position={corners.bottomRight} accessibilityLabel={(shortcutCount??0)>=4?"Abrir Metas":"Configurar atalho Metas"}>
+      <Canvas frame={cornerFrame} opaque={false} draw={(ctx,size)=>drawCornerButton(ctx,size,3)}/>
     </Button>:null}
   </ZStack>
 }
