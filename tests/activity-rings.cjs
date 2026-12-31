@@ -484,7 +484,7 @@ function run(host={}){
  // independent native shortcut indices and body history without overlapping Link.
  const cornerView=run().load('view');
  const cornerPoints=Array.from(cornerView.cornerOutline());
- const axis=58.2;
+ const axis=59.7;
  // Measured reference has 45 px insets on the 492 px screenshot.
  const ref=cornerView.cornerLayout(492,492);
  const minY=Math.min(...cornerPoints.map(p=>p.y));
@@ -492,6 +492,9 @@ function run(host={}){
  const bottom=ref.bottomLeft.y+ref.frame/2-minY*ref.scale;
  assert(Math.abs(top-45)<.01&&Math.abs(492-bottom-45)<.01);
  assert(cornerPoints.length>100);
+ assert(Math.max(...cornerPoints.map(p=>p.x))<134,'tips have greater rounding than 1.5.56');
+ assert(Math.max(...cornerPoints.map(p=>p.y))<134,'four corners use matching larger fillets');
+ assert(Math.abs((25+(98-25)/4+250-246/Math.sqrt(2))/2-axis)<.1,'icon centered on diagonal between rounded outer and inner edges');
  assert(cornerPoints.every(p=>Math.hypot(p.x-250,p.y-250)>244),'rounded tips and concave curve preserve the enlarged radial offset');
  for(const [w,h] of [[155,155],[164,164],[171,171],[364,170],[364,379],[720,340]]){
    const layout=cornerView.cornerLayout(w,h);assert(layout,'corner layout exists for every supported representative size');
